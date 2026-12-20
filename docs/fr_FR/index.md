@@ -2,7 +2,7 @@
 
 Ce plugin surveille et pilote les adaptateurs CPL TP-Link (TL-PA8015P, TL-WPA8631P, TL-PA8010P…) directement depuis Jeedom, sans l'utilitaire tpPLC.
 
-<p align="center"><img src="../images/carte-reseau.svg" alt="Carte du réseau CPL"></p>
+<p align="center"><img src="../images/capture-carte.png" alt="Carte du réseau CPL sur un vrai réseau de 5 adaptateurs"></p>
 
 ## Principe
 
@@ -72,6 +72,16 @@ En haut de la page du plugin, la carte montre tous les adaptateurs et les liaiso
 - survol d'une flèche : détail du sens ; clic sur un adaptateur : ouverture de sa fiche.
 
 La carte reprend le dernier scan du démon et se redessine toutes les 15 secondes. Elle montre la capacité de chaque liaison, pas le volume de données qui y passe : les adaptateurs ne remontent pas ce trafic.
+
+Exemple réel ci-dessus : le CPL Fontaine ne répond pas, il est en pointillés ; les débits rouges (< 100 Mb/s) trahissent des prises sur des circuits différents ou éloignées.
+
+### Tableau d'état
+
+Sous les tuiles, un tableau résume tout le réseau : modèle, MAC, état, rôle (CCo = coordinateur du réseau, STA = station), débit moyen dans chaque sens, liens vers les autres CPL, firmware et date du dernier contact.
+
+<p align="center"><img src="../images/capture-etat.png" alt="Tableau d'état du réseau CPL (MAC et firmwares masqués)"></p>
+
+<p align="center"><sub>Schéma de principe de la carte, avec des débits élevés :</sub><br><img src="../images/carte-reseau.svg" alt="Carte du réseau CPL, exemple" width="600"></p>
 
 ## Appareils connectés derrière chaque CPL
 

@@ -16,7 +16,8 @@
   📖 <a href="https://abarthau.github.io/Jeedom-cpl-tplink/fr_FR/">Documentation complète</a>
 </p>
 
-<p align="center"><img src="docs/images/carte-reseau.svg" alt="Carte du réseau CPL : adaptateurs, débits dans chaque sens, appareils"></p>
+<p align="center"><img src="docs/images/capture-carte.png" alt="Carte du réseau CPL sur un vrai Jeedom : 5 adaptateurs, débits dans chaque sens, appareils"><br>
+  <sub>La carte sur un vrai réseau de 5 CPL (TL-PA8015P et TL-WPA8631P).</sub></p>
 
 ---
 
