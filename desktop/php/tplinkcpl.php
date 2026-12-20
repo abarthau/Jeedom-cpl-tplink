@@ -70,7 +70,8 @@ function tplinkcpl_value($eqLogic, $logicalId) {
             $online = tplinkcpl_value($eqLogic, 'online') == 1;
             echo '<div class="eqLogicDisplayCard cursor ' . $opacity . '" data-eqLogic_id="' . $eqLogic->getId() . '" style="position:relative;">';
             // state as a dot in the corner: the card keeps the standard Jeedom layout (long names stay readable)
-            echo '<i class="fas fa-circle" style="position:absolute;top:6px;right:8px;font-size:0.9em;color:' . ($online ? '#2ecc71' : '#e74c3c') . ';" title="' . ($online ? '{{en ligne}}' : '{{hors ligne}}') . '"></i>';
+            // (a plain span: the Jeedom theme enlarges every <i> icon of a card)
+            echo '<span style="position:absolute;top:8px;right:10px;width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,0.25);background:' . ($online ? '#2ecc71' : '#e74c3c') . ';" title="' . ($online ? '{{en ligne}}' : '{{hors ligne}}') . '"></span>';
             echo '<img src="' . $plugin->getPathImgIcon() . '">';
             echo '<br>';
             echo '<span class="name">' . $eqLogic->getHumanName(true, true) . '</span>';

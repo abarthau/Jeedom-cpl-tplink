@@ -6,7 +6,7 @@ Corrections après les premiers essais sur un vrai réseau de 5 CPL :
 
 - Un CPL qui ne répond pas à la question collective (liaison faible, trame perdue) est réinterrogé directement avant d'être déclaré hors ligne.
 - Carte : les débits ne se chevauchent plus (chaque étiquette cherche une place libre le long de sa flèche, sur un fond qui masque les traits) ; les liens d'un CPL qui ne répond pas sont grisés en pointillés ; cases plus larges pour les noms longs.
-- Tuiles : l'état est une pastille dans le coin, les noms sur deux lignes restent lisibles.
+- Tuiles : l'état est une petite pastille dans le coin, les noms sur deux lignes restent lisibles.
 - Tableau d'état : noms sans l'objet parent, type détecté affiché quand le modèle n'est pas choisi, liens vers un CPL muet signalés « ne répond pas ».
 
 ## 2026-12-20 — 1.2
