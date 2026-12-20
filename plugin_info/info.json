@@ -1,0 +1,22 @@
+{
+  "id": "tplinkcpl",
+  "name": "CPL TP-Link",
+  "description": {
+    "fr_FR": "Supervision et pilotage local des adaptateurs CPL TP-Link (TL-PA8015P, TL-WPA8631P, TL-PA8010P… puces Qualcomm HomePlug AV2) : présence, rôle, débits entre adaptateurs, firmware, redémarrage, appairage, mot de passe réseau et réinitialisation usine, sans l'utilitaire tpPLC.",
+    "en_US": "Local monitoring and control of TP-Link powerline adapters (TL-PA8015P, TL-WPA8631P, TL-PA8010P… Qualcomm HomePlug AV2 chips): presence, role, PHY rates, firmware, reboot, pairing, network password and factory reset, without the tpPLC utility."
+  },
+  "licence": "GPL",
+  "author": "abarthau",
+  "require": "4.2",
+  "os": {"min": 11},
+  "category": "monitoring",
+  "language": ["fr_FR"],
+  "hasDependency": false,
+  "hasOwnDeamon": true,
+  "documentation": "https://abarthau.github.io/Jeedom-cpl-tplink/#language#/",
+  "changelog": "https://abarthau.github.io/Jeedom-cpl-tplink/#language#/changelog",
+  "documentation_beta": "https://abarthau.github.io/Jeedom-cpl-tplink/#language#/",
+  "changelog_beta": "https://abarthau.github.io/Jeedom-cpl-tplink/#language#/changelog",
+  "issue": "https://github.com/abarthau/Jeedom-cpl-tplink/issues",
+  "compatibility": ["miniplus", "smart", "rpi", "diy", "atlas", "luna"]
+}

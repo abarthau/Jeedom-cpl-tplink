@@ -1,0 +1,35 @@
+<?php
+/* This file is part of the Jeedom plugin tplinkcpl.
+ * Licensed under the GNU General Public License v3 or later.
+ */
+
+try {
+    require_once dirname(__FILE__) . '/../../../../core/php/core.inc.php';
+    include_file('core', 'authentification', 'php');
+
+    if (!isConnect('admin')) {
+        throw new Exception(__('401 - Accès non autorisé', __FILE__));
+    }
+
+    ajax::init();
+
+    if (init('action') == 'scan') {
+        $before = count(eqLogic::byType('tplinkcpl'));
+        tplinkcpl::sendToDaemon(array('action' => 'scan'));
+        sleep(8); // broadcast answers + per-adapter queries, then the daemon calls back
+        ajax::success(array('created' => count(eqLogic::byType('tplinkcpl')) - $before));
+    }
+
+    if (init('action') == 'deviceAction') {
+        $eqLogic = tplinkcpl::byId(init('id'));
+        if (!is_object($eqLogic) || $eqLogic->getEqType_name() != 'tplinkcpl') {
+            throw new Exception(__('Équipement introuvable', __FILE__));
+        }
+        $eqLogic->deviceAction(init('command'), init('value', null));
+        ajax::success();
+    }
+
+    throw new Exception(__('Aucune méthode correspondante à', __FILE__) . ' : ' . init('action'));
+} catch (Exception $e) {
+    ajax::error(displayException($e), $e->getCode());
+}

@@ -1,0 +1,122 @@
+/* This file is part of the Jeedom plugin tplinkcpl.
+ * Licensed under the GNU General Public License v3 or later.
+ */
+
+function tplinkcplAjax(data, onSuccess) {
+  $.ajax({
+    type: 'POST',
+    url: 'plugins/tplinkcpl/core/ajax/tplinkcpl.ajax.php',
+    data: data,
+    dataType: 'json',
+    global: false,
+    error: function (request, status, error) {
+      handleAjaxError(request, status, error)
+    },
+    success: function (data) {
+      if (data.state != 'ok') {
+        $.fn.showAlert({ message: data.result, level: 'danger' })
+        return
+      }
+      if (onSuccess) {
+        onSuccess(data.result)
+      }
+    }
+  })
+}
+
+function tplinkcplCurrentId() {
+  return $('.eqLogicAttr[data-l1key=id]').value()
+}
+
+function tplinkcplSend(command, value) {
+  tplinkcplAjax({ action: 'deviceAction', id: tplinkcplCurrentId(), command: command, value: value }, function () {
+    $.fn.showAlert({ message: '{{Commande envoyée. Résultat dans « Dernière action » et dans le log.}}', level: 'success' })
+  })
+}
+
+$('#bt_tplinkcplScan').off('click').on('click', function () {
+  $.fn.showAlert({ message: '{{Scan du réseau CPL en cours (~10 s)…}}', level: 'info' })
+  tplinkcplAjax({ action: 'scan' }, function (result) {
+    $.fn.showAlert({ message: result.created + ' {{nouvel(s) adaptateur(s) créé(s)}}', level: 'success' })
+    setTimeout(function () { window.location.reload() }, 1000)
+  })
+})
+
+$('.tplinkcplAction').off('click').on('click', function () {
+  var command = $(this).data('command')
+  var confirmText = $(this).data('confirm')
+  if (confirmText) {
+    bootbox.confirm(confirmText, function (ok) {
+      if (ok) {
+        tplinkcplSend(command)
+      }
+    })
+  } else {
+    tplinkcplSend(command)
+  }
+})
+
+$('#bt_tplinkcplNmk').off('click').on('click', function () {
+  bootbox.prompt({
+    title: '{{Nouveau mot de passe du réseau CPL (vide = « HomePlugAV », valeur d\'usine). Changez d\'abord les adaptateurs distants (DPW requis), puis l\'adaptateur local en dernier, sinon ils ne seront plus joignables.}}',
+    inputType: 'password',
+    callback: function (password) {
+      if (password === null) {
+        return
+      }
+      tplinkcplSend('set_nmk', password)
+    }
+  })
+})
+
+$('#bt_tplinkcplWeb').off('click').on('click', function () {
+  var host = $('.eqLogicAttr[data-l2key=host]').value()
+  if (host) {
+    window.open('http://' + host, '_blank')
+  }
+})
+
+/* Builds one row of the commands table (commands are created by the plugin, only display options are editable). */
+function addCmdToTable(_cmd) {
+  if (!isset(_cmd)) {
+    var _cmd = { configuration: {} }
+  }
+  if (!isset(_cmd.configuration)) {
+    _cmd.configuration = {}
+  }
+  var tr = '<tr class="cmd" data-cmd_id="' + init(_cmd.id) + '">'
+  tr += '<td class="hidden-xs"><span class="cmdAttr" data-l1key="id"></span></td>'
+  tr += '<td>'
+  tr += '<input class="cmdAttr form-control input-sm" data-l1key="name" placeholder="{{Nom de la commande}}">'
+  tr += '</td>'
+  tr += '<td>'
+  tr += '<span class="type" type="' + init(_cmd.type) + '">' + jeedom.cmd.availableType() + '</span>'
+  tr += '<span class="subType" subType="' + init(_cmd.subType) + '"></span>'
+  tr += '</td>'
+  tr += '<td>'
+  tr += '<label class="checkbox-inline"><input type="checkbox" class="cmdAttr" data-l1key="isVisible" checked/>{{Afficher}}</label> '
+  if (init(_cmd.type) == 'info') {
+    tr += '<label class="checkbox-inline"><input type="checkbox" class="cmdAttr" data-l1key="isHistorized" checked/>{{Historiser}}</label> '
+  }
+  if (init(_cmd.subType) == 'numeric') {
+    tr += '<div style="margin-top:7px;">'
+    tr += '<input class="tooltips cmdAttr form-control input-sm" data-l1key="configuration" data-l2key="minValue" placeholder="{{Min}}" title="{{Min}}" style="width:30%;max-width:80px;display:inline-block;margin-right:2px;">'
+    tr += '<input class="tooltips cmdAttr form-control input-sm" data-l1key="configuration" data-l2key="maxValue" placeholder="{{Max}}" title="{{Max}}" style="width:30%;max-width:80px;display:inline-block;margin-right:2px;">'
+    tr += '<input class="tooltips cmdAttr form-control input-sm" data-l1key="unite" placeholder="{{Unité}}" title="{{Unité}}" style="width:30%;max-width:80px;display:inline-block;">'
+    tr += '</div>'
+  }
+  tr += '</td>'
+  tr += '<td><span class="cmdAttr" data-l1key="htmlstate"></span></td>'
+  tr += '<td>'
+  if (is_numeric(_cmd.id)) {
+    tr += '<a class="btn btn-default btn-xs cmdAction" data-action="configure"><i class="fas fa-cogs"></i></a> '
+    tr += '<a class="btn btn-default btn-xs cmdAction" data-action="test"><i class="fas fa-rss"></i> {{Tester}}</a>'
+  }
+  tr += '</td>'
+  tr += '</tr>'
+  $('#table_cmd tbody').append(tr)
+  var tr = $('#table_cmd tbody tr').last()
+  tr.setValues(_cmd, '.cmdAttr')
+  jeedom.cmd.changeType(tr, init(_cmd.subType))
+  tr.find('.cmdAttr[data-l1key=type],.cmdAttr[data-l1key=subType]').prop('disabled', true)
+}

@@ -1,0 +1,72 @@
+# Plugin CPL TP-Link
+
+Ce plugin surveille et pilote les adaptateurs CPL TP-Link (TL-PA8015P, TL-WPA8631P, TL-PA8010P…) directement depuis Jeedom, sans l'utilitaire tpPLC.
+
+## Principe
+
+Les adaptateurs CPL se gèrent avec des messages « HomePlug AV » envoyés au niveau Ethernet (ethertype `0x88E1`), pas en IP. Le démon du plugin :
+
+1. interroge tous les adaptateurs en diffusion : chacun répond, y compris ceux qui sont de l'autre côté du courant porteur ;
+2. repère l'adaptateur **local**, celui qui est branché au réseau de Jeedom ;
+3. demande à chaque adaptateur son rôle et ses débits vers les autres ;
+4. envoie le tout à Jeedom.
+
+Il recommence à chaque intervalle de scan (60 s par défaut).
+
+## Configuration du plugin
+
+| Paramètre | Rôle |
+|---|---|
+| Interface réseau | carte Ethernet reliée aux CPL (`auto` = celle de la route par défaut) |
+| Intervalle de scan | en secondes, 15 minimum |
+| Créer automatiquement | crée un équipement pour chaque nouvel adaptateur détecté |
+| Port interne | communication Jeedom ↔ démon (55131) |
+
+Jeedom doit être en **Ethernet** : en Wi-Fi, les trames HomePlug ne passent en général pas.
+
+## Équipements
+
+| Champ | Utilité |
+|---|---|
+| Adresse MAC | identifiant de l'adaptateur (rempli par le scan) |
+| Modèle | indicatif |
+| Adresse IP | facultatif, pour le TL-WPA8631P : surveille la joignabilité IP et ouvre son interface web |
+| Mot de passe de l'appareil (DPW) | code « PWD » de l'étiquette ; il ne sert qu'à changer à distance le mot de passe réseau de cet adaptateur ; il est stocké chiffré |
+
+## Commandes
+
+| Commande | Type | Description |
+|---|---|---|
+| Connecté | info binaire | l'adaptateur répond (passe à 0 après deux scans sans réponse) |
+| Rôle | info | `CCo` (coordinateur du réseau), `STA` ; « local » pour celui branché à Jeedom |
+| Débit émission / réception moyen | info, Mb/s, historisée | moyenne des débits PHY vers les autres adaptateurs |
+| Liens CPL | info texte | détail par adaptateur : `Salon ↑612 ↓580 | Bureau ↑300 ↓280 Mb/s` |
+| Nombre de liens, IP joignable, Adaptateur local, Vu pour la dernière fois, Dernière action | info (masquées) | |
+| Rafraîchir | action | relance un scan immédiat |
+| Redémarrer | action | redémarre l'adaptateur (coupure d'environ 1 minute) |
+| Appairer (bouton Pair) | action (masquée) | équivaut à un appui sur le bouton Pair |
+| Quitter le réseau CPL | action (masquée, confirmation) | l'adaptateur prend un mot de passe aléatoire |
+| Réinitialisation usine | action (masquée, confirmation) | retour aux réglages d'usine, il faut ensuite ré-appairer |
+
+Les débits sont des débits **PHY** (débits de la couche physique, entre adaptateurs). Le débit utile réel en est à peu près la moitié.
+
+## Ajouter un adaptateur au réseau
+
+1. Branchez le nouvel adaptateur.
+2. Sur la fiche d'un adaptateur déjà dans le réseau, cliquez sur **Appairer**.
+3. Dans les 2 minutes, appuyez sur le bouton Pair du nouvel adaptateur.
+
+## Changer le mot de passe du réseau CPL
+
+Le mot de passe réseau (clé NMK) isole votre réseau CPL de celui des voisins. Les adaptateurs ne communiquent qu'avec ceux qui ont la même clé. **L'ordre compte** :
+
+1. Pour chaque adaptateur **distant**, saisissez son DPW (étiquette), sauvegardez, puis cliquez sur **Changer le mot de passe réseau**.
+2. Terminez par l'adaptateur **local**. Aucun DPW n'est nécessaire pour lui.
+
+Si vous changez d'abord l'adaptateur local, les autres ne sont plus joignables : il faut alors leur appliquer la même clé à la main, avec le bouton Pair ou un reset. Un mot de passe vide remet la valeur d'usine `HomePlugAV`.
+
+## Dépannage
+
+- **Aucun adaptateur trouvé** : vérifiez l'interface choisie et que Jeedom est en Ethernet. Passez le log `tplinkcpld` en *debug* pour voir les trames émises et reçues.
+- **« Socket brut refusé »** : l'utilisateur www-data doit pouvoir utiliser `sudo`, ce qui est le cas sur une installation Jeedom standard.
+- **Adaptateur « non Qualcomm »** : la puce est probablement Broadcom. Sa présence est suivie, mais les débits et les actions ne sont pas disponibles.
