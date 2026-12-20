@@ -8,10 +8,13 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'resources', 'tplinkcpld'))
 import homeplug as hp  # noqa: E402
 import tplinkcpld  # noqa: E402
+import hosts  # noqa: E402
 
 HOST = '02:00:00:00:00:01'
-LOCAL = '50:c7:bf:00:00:0a'
-REMOTE = '50:c7:bf:00:00:0b'
+LOCAL = '50:c7:bf:00:00:10'
+REMOTE = '50:c7:bf:00:00:20'
+REMOTE_OWN = '50:c7:bf:00:00:21'  # Ethernet/Wi-Fi side of a TL-WPA8631P
+PC = 'a4:bb:6d:11:22:33'
 
 
 def reply(src, dst, mmtype, payload, mmv=0, vendor=True):
@@ -91,6 +94,39 @@ class FrameTests(unittest.TestCase):
         self.assertEqual(nets[0]['role'], 'STA')
         self.assertEqual((nets[0]['stations'][0]['tx'], nets[0]['stations'][0]['rx']), (150, 140))
 
+    def test_bridge_info(self):
+        payload = bytes([1, 2, 3]) + hp.mac_to_bytes(PC) + bytes(6) + hp.mac_to_bytes('01:00:5e:00:00:01')
+        self.assertEqual(hp.parse_bridge_info(payload), [PC])        # null and multicast dropped
+        self.assertEqual(hp.parse_bridge_info(bytes([0, 0, 0])), [])  # not a bridge
+        self.assertEqual(hp.bridge_info_request(LOCAL, HOST)[14:19], b'\x01\x20\x60\x00\x00')
+
+    def test_model_detection(self):
+        self.assertEqual(hp.model_from_text('<title>TL-WPA8631P</title>'), 'TL-WPA8631P')
+        self.assertEqual(hp.model_from_text('modelName = "TLWPA8631P"'), 'TL-WPA8631P')
+        self.assertEqual(hp.model_from_text('AV1000 Gigabit TL-PA8015P KIT'), 'TL-PA8015PKIT')
+        self.assertEqual(hp.model_from_text('Archer C6'), '')
+        self.assertTrue(hp.macs_close(REMOTE, REMOTE_OWN))
+        self.assertFalse(hp.macs_close(REMOTE, PC))
+
+    def test_broadcom_hfid(self):
+        f = hp.bcm_hfid_request(LOCAL, HOST)
+        self.assertEqual(f[14:24], bytes.fromhex('025ca00000001f84021b'))
+        confirm = hp.mac_to_bytes(HOST) + hp.mac_to_bytes(LOCAL) + b'\x88\xe1' + bytes.fromhex('025da00000001f8402014000') + b'TL-PA7017\x00\x00'
+        msg = hp.parse_frame(confirm)
+        self.assertEqual(msg['mmtype'], 0xA05D)
+        self.assertEqual(hp.parse_bcm_hfid(msg['payload']), 'TL-PA7017')
+
+    def test_arp_table(self):
+        import tempfile
+        with tempfile.NamedTemporaryFile('w', delete=False, suffix='.arp') as f:
+            f.write('IP address       HW type     Flags       HW address            Mask     Device\n')
+            f.write('192.168.1.20     0x1         0x2         A4:BB:6D:11:22:33     *        eth0\n')
+            f.write('192.168.1.99     0x1         0x0         00:00:00:00:00:00     *        eth0\n')
+        try:
+            self.assertEqual(hosts.read_arp(f.name), {PC: '192.168.1.20'})
+        finally:
+            os.unlink(f.name)
+
     def test_truncated(self):
         with self.assertRaises(hp.MMEError):
             hp.parse_nw_info_v1(nw_info_v1_payload(2, 1, [(REMOTE, 2, 1, 1)])[:-10])
@@ -121,6 +157,10 @@ class FakeChannel:
             answers = [reply(dst, HOST, 0xA039, nw_info_v1_payload(2 if dst == LOCAL else 0, 1, stations), mmv=1)]
         elif t in (hp.VS_RS_DEV, hp.VS_FAC_DEFAULTS, hp.VS_SET_KEY) and dst in adapters:
             answers = [reply(dst, HOST, t | 1, b'\x00')]
+        elif t == hp.CM_BRG_INFO and dst in adapters:
+            behind = [HOST] if dst == LOCAL else [REMOTE_OWN, PC]
+            body = bytes([1, 1, len(behind)]) + b''.join(hp.mac_to_bytes(m) for m in behind)
+            answers = [reply(dst, HOST, 0x6021, body, mmv=1, vendor=False)]
         elif t == hp.MS_PB_ENC and dst in adapters:
             answers = [reply(dst, HOST, t | 1, b'\x00\x01', vendor=False)]
         msgs = [m for m in (hp.parse_frame(a) for a in answers) if m['mmtype'] == cnf_type]
@@ -128,6 +168,7 @@ class FakeChannel:
 
 
 class Args:
+    sweep = 0
     poll = 60
     apikey = 'k'
     callback = 'http://localhost/cb'
@@ -139,12 +180,38 @@ class DaemonTests(unittest.TestCase):
     def setUp(self):
         self.d = tplinkcpld.Daemon(Args())
         self.d.channel = FakeChannel()
+        self.d.channel.interface = 'eth0'
+        arp = {PC: '192.168.1.20', REMOTE_OWN: '192.168.1.30'}
+        self._saved = (hosts.read_arp, hosts.interface_network, self.d.resolver.names)
+        hosts.read_arp = lambda: dict(arp)
+        hosts.interface_network = lambda iface: ('192.168.1.10', None)
+        self.d.resolver.names = lambda ips, timeout=2.0: {ip: ('pc-bureau.home' if ip == '192.168.1.20' else '') for ip in ips}
+        self.d.web_model = lambda ip: 'TL-WPA8631P' if ip == '192.168.1.30' else ''
         self.sent = []
         self.d.jeedom.send = self.sent.append
         self.d.handle({'action': 'devices', 'devices': [
             {'mac': LOCAL.upper(), 'name': 'Box', 'host': '', 'dpw': ''},
             {'mac': REMOTE, 'name': 'Salon', 'host': '', 'dpw': 'ABCD-EFGH-IJKL-MNOP'},
         ]})
+
+    def tearDown(self):
+        hosts.read_arp, hosts.interface_network, self.d.resolver.names = self._saved
+
+    def test_clients_and_model(self):
+        self.d.scan()
+        s = self.state()
+        self.assertEqual(s[LOCAL]['clients'], [{'mac': HOST, 'ip': '192.168.1.10', 'name': 'Jeedom'}])
+        self.assertEqual(s[REMOTE]['clients'], [
+            {'mac': PC, 'ip': '192.168.1.20', 'name': 'pc-bureau.home'},
+            {'mac': REMOTE_OWN, 'ip': '192.168.1.30', 'name': '', 'self': True},
+        ])
+        self.assertEqual(s[REMOTE]['own_ip'], '192.168.1.30')
+        self.assertEqual(s[REMOTE]['model'], 'TL-WPA8631P')
+        self.assertNotIn('model', s[LOCAL])
+        self.d.channel.remote_online = False
+        self.d.scan()
+        self.d.scan()
+        self.assertEqual(self.state()[REMOTE]['clients'], [])
 
     def state(self):
         return {d['mac']: d for d in self.sent[-1]['devices']}
@@ -155,7 +222,7 @@ class DaemonTests(unittest.TestCase):
         self.assertEqual(self.sent[-1]['local'], LOCAL)
         self.assertTrue(s[LOCAL]['local'] and s[LOCAL]['online'])
         self.assertEqual(s[LOCAL]['role'], 'CCo')
-        self.assertEqual(s[REMOTE]['links'], [{'mac': LOCAL, 'tx': 700, 'rx': 650}])
+        self.assertEqual(s[REMOTE]['links'], [{'mac': LOCAL, 'tx': 700, 'rx': 650, 'bda': LOCAL}])
         self.assertEqual(s['aa:aa:aa:00:00:01']['chip'], 'non Qualcomm')
         self.d.channel.remote_online = False
         self.d.scan()

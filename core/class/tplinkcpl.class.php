@@ -69,6 +69,7 @@ class tplinkcpl extends eqLogic {
         $cmd .= ' --pid ' . escapeshellarg(jeedom::getTmpFolder(__CLASS__) . '/deamon.pid');
         $cmd .= ' --poll ' . max(15, intval(config::byKey('pollInterval', __CLASS__, 60)));
         $cmd .= ' --interface ' . escapeshellarg($interface);
+        $cmd .= ' --sweep ' . (config::byKey('arpSweep', __CLASS__, 1) == 1 ? 600 : 0);
         log::add(__CLASS__, 'info', 'Lancement du démon');
         exec($cmd . ' >> ' . log::getPathToLog(__CLASS__ . 'd') . ' 2>&1 &');
 
@@ -241,6 +242,7 @@ class tplinkcpl extends eqLogic {
                 'online' => !empty($device['online']),
                 'local' => !empty($device['local']),
                 'role' => isset($device['role']) ? $device['role'] : '',
+                'clients' => !empty($device['online']) && isset($device['clients']) ? $device['clients'] : array(),
             );
         }
         foreach ($seen as $mac => $device) { // adapters on the network without equipment
@@ -248,6 +250,7 @@ class tplinkcpl extends eqLogic {
                 'mac' => $mac, 'id' => null, 'name' => strtoupper($mac), 'model' => 'other',
                 'online' => !empty($device['online']), 'local' => !empty($device['local']),
                 'role' => isset($device['role']) ? $device['role'] : '',
+                'clients' => !empty($device['online']) && isset($device['clients']) ? $device['clients'] : array(),
             );
         }
         cache::set('tplinkcpl::topology', json_encode(array('time' => time(), 'nodes' => $nodes, 'links' => $links)), 0);
@@ -300,6 +303,8 @@ class tplinkcpl extends eqLogic {
             $this->checkAndUpdateCmd('rate_tx', 0);
             $this->checkAndUpdateCmd('rate_rx', 0);
             $this->checkAndUpdateCmd('links', __('Hors ligne', __FILE__));
+            $this->checkAndUpdateCmd('clients', 0);
+            $this->checkAndUpdateCmd('clients_list', '');
             return;
         }
         if (isset($device['last_seen'])) {
@@ -328,6 +333,11 @@ class tplinkcpl extends eqLogic {
         $this->checkAndUpdateCmd('rate_rx', $count ? round($rx / $count) : 0);
         $this->checkAndUpdateCmd('links', $count ? implode(' | ', $parts) . ' Mb/s' : __('Aucun lien', __FILE__));
 
+        $clients = isset($device['clients']) && is_array($device['clients']) ? $device['clients'] : array();
+        $others = array_filter($clients, function ($c) { return empty($c['self']); });
+        $this->checkAndUpdateCmd('clients', count($others)); // the adapter's own interface is not counted
+        $this->checkAndUpdateCmd('clients_list', implode(' | ', array_map(array(__CLASS__, 'clientLabel'), $clients)));
+
         $changed = false;
         foreach (array('firmware', 'chip', 'nid', 'tei') as $key) {
             if (isset($device[$key]) && $device[$key] !== '' && $this->getConfiguration($key) != $device[$key]) {
@@ -335,9 +345,70 @@ class tplinkcpl extends eqLogic {
                 $changed = true;
             }
         }
+        // Model: never overrides a model chosen by hand
+        $detected = self::detectedType($device);
+        if ($detected != '' && $this->getConfiguration('detectedType') != $detected) {
+            $this->setConfiguration('detectedType', $detected);
+            $changed = true;
+        }
+        $model = isset($device['model']) ? $device['model'] : '';
+        if ($model != '' && isset(self::MODELS[$model]) && $this->getConfiguration('model', 'other') == 'other') {
+            $this->setConfiguration('model', $model);
+            log::add(__CLASS__, 'info', $this->getHumanName() . ' : modèle détecté ' . $model);
+            $changed = true;
+        }
+        // An adapter with its own IP (TL-WPA8631P): fill the IP field once
+        if (!empty($device['own_ip']) && trim($this->getConfiguration('host')) == '') {
+            $this->setConfiguration('host', $device['own_ip']);
+            $changed = true;
+            $hostFilled = true;
+        }
         if ($changed) {
             $this->save(true);
         }
+        if (!empty($hostFilled)) {
+            self::syncDaemonIfRunning(); // the daemon now pings this IP too
+        }
+    }
+
+    /** What the scan tells about the kind of adapter, for display */
+    public static function detectedType($device) {
+        if (!empty($device['model'])) {
+            return $device['model'];
+        }
+        if (!empty($device['own_mac'])) {
+            return __('CPL avec interface réseau (Wi-Fi, ex. TL-WPA8631P)', __FILE__);
+        }
+        if (!empty($device['qca']) && !empty($device['online'])) {
+            return __('CPL simple sans adresse IP (ex. TL-PA8015P, TL-PA8010P)', __FILE__);
+        }
+        return '';
+    }
+
+    /** "pc-bureau (192.168.1.20)", "192.168.1.20" or the MAC when nothing better is known */
+    public static function clientLabel($client) {
+        $ip = isset($client['ip']) ? $client['ip'] : '';
+        $name = isset($client['name']) ? preg_replace('/\.(home|lan|local|localdomain)$/i', '', $client['name']) : '';
+        if (!empty($client['self'])) {
+            return __('interface de l\'adaptateur', __FILE__) . ($ip != '' ? ' (' . $ip . ')' : '');
+        }
+        if ($name != '' && $ip != '') {
+            return $name . ' (' . $ip . ')';
+        }
+        if ($ip != '') {
+            return $ip;
+        }
+        return strtoupper($client['mac']);
+    }
+
+    /** Devices behind this adapter at the last scan: [{mac, ip, name}] */
+    public function getClients() {
+        foreach (self::getTopology()['nodes'] as $node) {
+            if ($node['mac'] == $this->getLogicalId()) {
+                return isset($node['clients']) ? $node['clients'] : array();
+            }
+        }
+        return array();
     }
 
     /* ------------------------------------------------------------------ */
@@ -382,6 +453,8 @@ class tplinkcpl extends eqLogic {
             array('rate_tx', 'Débit émission moyen', 'info', 'numeric', array('unite' => 'Mb/s', 'min' => 0, 'max' => 2000, 'historized' => 1)),
             array('rate_rx', 'Débit réception moyen', 'info', 'numeric', array('unite' => 'Mb/s', 'min' => 0, 'max' => 2000, 'historized' => 1)),
             array('links', 'Liens CPL', 'info', 'string'),
+            array('clients', 'Appareils connectés', 'info', 'numeric', array('historized' => 1)),
+            array('clients_list', 'Liste des appareils', 'info', 'string', array('visible' => 0)),
             array('last_seen', 'Vu pour la dernière fois', 'info', 'string', array('visible' => 0)),
             array('last_action', 'Dernière action', 'info', 'string', array('visible' => 0)),
             // Actions

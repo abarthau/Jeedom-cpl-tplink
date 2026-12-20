@@ -10,7 +10,7 @@ var tplinkcplMap = (function () {
   var NS = 'http://www.w3.org/2000/svg'
   var W = 900
   var BOX_W = 170
-  var BOX_H = 58
+  var BOX_H = 72
 
   function el(name, attrs, parent) {
     var node = document.createElementNS(NS, name)
@@ -181,7 +181,18 @@ var tplinkcplMap = (function () {
       }
       if (n.model && n.model !== 'other') details.push(n.model)
       text(g, BOX_W / 2, 44, details.join(' · '), { 'font-size': 11, fill: 'currentColor', opacity: 0.75 })
-      el('title', {}, g).textContent = n.name + ' (' + n.mac.toUpperCase() + ')'
+      var clients = n.online && n.clients ? n.clients : []
+      var count = clients.filter(function (c) { return !c.self }).length
+      if (n.online) {
+        text(g, BOX_W / 2, 62, count + (count > 1 ? ' appareils' : ' appareil'), {
+          'font-size': 11, fill: 'currentColor', opacity: 0.75
+        })
+      }
+      var tip = n.name + ' (' + n.mac.toUpperCase() + ')'
+      clients.forEach(function (c) {
+        tip += '\n  • ' + (c.name ? c.name + ' ' : '') + (c.ip || c.mac.toUpperCase())
+      })
+      el('title', {}, g).textContent = tip
     })
   }
 

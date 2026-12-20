@@ -207,6 +207,12 @@ function tplinkcpl_value($eqLogic, $logicalId) {
             <div class="col-lg-6">
               <legend><i class="fas fa-info"></i> {{Informations}}</legend>
               <div class="form-group">
+                <label class="col-sm-4 control-label">{{Type détecté}}
+                  <sup><i class="fas fa-question-circle tooltips" title="{{Déduit du scan : nom lu sur l'interface web de l'adaptateur (TL-WPA8631P) ou annoncé par sa puce (Broadcom), sinon présence ou non d'une interface IP. Le modèle est rempli automatiquement s'il est encore sur « Autre ».}}"></i></sup>
+                </label>
+                <div class="col-sm-6"><span class="eqLogicAttr label label-info" data-l1key="configuration" data-l2key="detectedType" style="white-space:normal;"></span></div>
+              </div>
+              <div class="form-group">
                 <label class="col-sm-4 control-label">{{Puce}}</label>
                 <div class="col-sm-6"><span class="eqLogicAttr label label-default" data-l1key="configuration" data-l2key="chip"></span></div>
               </div>
@@ -238,6 +244,10 @@ function tplinkcpl_value($eqLogic, $logicalId) {
                   <a class="btn btn-danger tplinkcplAction" data-command="factory_reset" data-confirm="{{Réinitialiser cet adaptateur aux paramètres d'usine ? Il quittera votre réseau CPL et devra être ré-appairé.}}"><i class="fas fa-undo"></i> {{Réinitialisation usine}}</a>
                 </div>
               </div>
+              <legend><i class="fas fa-laptop-house"></i> {{Appareils connectés derrière ce CPL}}
+                <a class="btn btn-xs btn-default pull-right" id="bt_tplinkcplClients" title="{{Rafraîchir}}"><i class="fas fa-sync"></i></a>
+              </legend>
+              <div id="div_tplinkcplClients"></div>
               <div class="alert alert-info" style="margin-top:10px;">
                 {{« Appairer » équivaut à un appui sur le bouton Pair : appuyez ensuite (dans les 2 minutes) sur le bouton Pair du nouvel adaptateur. Le résultat de chaque action s'affiche dans la commande « Dernière action » et dans le log du plugin.}}
               </div>

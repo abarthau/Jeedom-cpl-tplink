@@ -24,6 +24,14 @@ try {
         ajax::success(tplinkcpl::getTopology());
     }
 
+    if (init('action') == 'clients') {
+        $eqLogic = tplinkcpl::byId(init('id'));
+        if (!is_object($eqLogic) || $eqLogic->getEqType_name() != 'tplinkcpl') {
+            throw new Exception(__('Équipement introuvable', __FILE__));
+        }
+        ajax::success($eqLogic->getClients());
+    }
+
     if (init('action') == 'deviceAction') {
         $eqLogic = tplinkcpl::byId(init('id'));
         if (!is_object($eqLogic) || $eqLogic->getEqType_name() != 'tplinkcpl') {

@@ -50,6 +50,14 @@ foreach (glob('/sys/class/net/*') as $path) {
         <input type="checkbox" class="configKey" data-l1key="autoCreate" checked/>
       </div>
     </div>
+    <div class="form-group">
+      <label class="col-md-4 control-label">{{Rechercher les adresses IP des appareils}}
+        <sup><i class="fas fa-question-circle tooltips" title="{{Les CPL ne connaissent que les adresses MAC des appareils branchés derrière eux. Toutes les 10 minutes, le démon envoie un paquet vide à chaque adresse du sous-réseau local (/22 maximum) pour que Jeedom apprenne leur adresse MAC. Décochez pour n'utiliser que ce que Jeedom connaît déjà.}}"></i></sup>
+      </label>
+      <div class="col-md-2">
+        <input type="checkbox" class="configKey" data-l1key="arpSweep" checked/>
+      </div>
+    </div>
     <legend><i class="fas fa-cogs"></i> {{Démon}}</legend>
     <div class="form-group">
       <label class="col-md-4 control-label">{{Port interne du démon}}

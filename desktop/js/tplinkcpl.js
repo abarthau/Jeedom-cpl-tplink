@@ -76,6 +76,41 @@ $('#bt_tplinkcplWeb').off('click').on('click', function () {
   }
 })
 
+/* Devices behind the displayed adapter (equipment page) */
+function tplinkcplLoadClients() {
+  var div = $('#div_tplinkcplClients')
+  var id = tplinkcplCurrentId()
+  if (!id) {
+    div.empty()
+    return
+  }
+  tplinkcplAjax({ action: 'clients', id: id }, function (clients) {
+    div.empty()
+    if (!clients || clients.length === 0) {
+      div.append($('<div class="text-muted">').text('{{Aucun appareil vu derrière cet adaptateur au dernier scan.}}'))
+      return
+    }
+    var table = $('<table class="table table-condensed table-bordered">')
+    table.append('<thead><tr><th>{{Nom}}</th><th>{{Adresse IP}}</th><th>{{Adresse MAC}}</th></tr></thead>')
+    var body = $('<tbody>')
+    clients.forEach(function (c) {
+      var ip = c.ip ? $('<a target="_blank">').attr('href', 'http://' + c.ip).text(c.ip) : $('<span class="text-muted">').text('{{inconnue}}')
+      body.append($('<tr>')
+        .append($('<td>').text(c.self ? '{{Interface de cet adaptateur}}' : (c.name || '')))
+        .append($('<td>').append(ip))
+        .append($('<td>').append($('<code>').text(c.mac.toUpperCase()))))
+    })
+    div.append(table.append(body))
+  })
+}
+
+/* Called by the core plugin template each time an equipment is displayed */
+function printEqLogic(_eqLogic) {
+  tplinkcplLoadClients()
+}
+
+$('#bt_tplinkcplClients').off('click').on('click', tplinkcplLoadClients)
+
 /* Network map (plugin page): redrawn from the last scan, every 15 s while visible */
 function tplinkcplLoadMap() {
   var container = document.getElementById('div_tplinkcplMap')

@@ -15,7 +15,9 @@ Every poll it:
   2. broadcasts the standard CC_DISCOVER_LIST so non-Qualcomm adapters are at
      least seen as present,
   3. asks each adapter for VS_NW_INFO (its role and PHY rates to every peer),
-  4. pings the IP of the adapters that have one (TL-WPA8631P),
+  4. asks each adapter which devices (MAC addresses) are bridged behind it
+     (standard CM_BRG_INFO), and finds their IP in this host's ARP table,
+  5. pings the IP of the adapters that have one (TL-WPA8631P),
 and reports the whole state to Jeedom.
 """
 
@@ -36,12 +38,15 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import homeplug as hp  # noqa: E402
+import hosts  # noqa: E402
 
 LOG = logging.getLogger('tplinkcpld')
 
 PACKET_OUTGOING = 4
 MISSED_BEFORE_OFFLINE = 2   # consecutive scans without answer before "offline"
 REPLY_WINDOW = 1.5          # seconds to collect broadcast answers
+DNS_CACHE_TTL = 3600        # seconds before reverse-DNS names are looked up again
+MODEL_CACHE_TTL = 3600      # seconds before an adapter web page is read again
 
 
 # --------------------------------------------------------------------------- #
@@ -158,6 +163,10 @@ class Daemon:
         self.known = {}          # mac -> {'id', 'name', 'host', 'dpw'} from Jeedom
         self.local_mac = None
         self.scan_lock = threading.Lock()
+        self.resolver = hosts.Resolver()
+        self.last_sweep = 0
+        self.web_models = {}     # ip -> (monotonic time, model read on its web page)
+        self.last_dns_reset = time.monotonic()
         self.wake = threading.Event()
         self.stop = threading.Event()
 
@@ -195,11 +204,23 @@ class Daemon:
                                    timeout=REPLY_WINDOW, collect=True):
                 found.setdefault(msg['src'], {'firmware': '', 'chip': 'non Qualcomm', 'qca': False})
 
+            # Broadcom adapters can tell their model (manufacturer HFID)
+            for mac, dev in found.items():
+                if not dev['qca']:
+                    hfid = self.broadcom_hfid(mac)
+                    if hfid is not None:
+                        dev['chip'] = 'Broadcom'
+                        dev['hfid'] = hfid
+                        dev['model'] = hp.model_from_text(hfid)
+
             # 3. Network information and PHY rates
             for mac, dev in found.items():
                 dev.update(self.network_info(mac) if dev['qca'] else {})
 
-            # 4. Merge with previous state, apply the offline grace period
+            # 4. Devices bridged behind each adapter
+            self.add_clients(found)
+
+            # 5. Merge with previous state, apply the offline grace period
             now = int(time.time())
             for mac in set(self.devices) | set(found) | set(self.known):
                 prev = self.devices.get(mac, {'mac': mac, 'missed': MISSED_BEFORE_OFFLINE})
@@ -211,6 +232,7 @@ class Daemon:
                     if prev['missed'] >= MISSED_BEFORE_OFFLINE:
                         prev['online'] = False
                         prev['links'] = []
+                        prev['clients'] = []
                 prev['mac'] = mac
                 prev['local'] = (mac == self.local_mac)
                 host = self.known.get(mac, {}).get('host', '')
@@ -238,8 +260,93 @@ class Daemon:
         if not networks:
             return {'links': []}
         net = networks[0]
-        links = [{'mac': s['mac'], 'tx': s['tx'], 'rx': s['rx']} for s in net['stations']]
+        links = [{'mac': s['mac'], 'tx': s['tx'], 'rx': s['rx'], 'bda': s['bda']} for s in net['stations']]
         return {'role': net['role'], 'tei': net['tei'], 'nid': net['nid'], 'cco': net['cco_mac'], 'links': links}
+
+    def broadcom_hfid(self, mac):
+        ch = self.channel
+        msg = ch.exchange(hp.bcm_hfid_request(mac, ch.mac), hp.BCM_GET_HFID | hp.MMTYPE_CNF, src=mac, timeout=1.0)
+        if msg is None:
+            return None
+        try:
+            return hp.parse_bcm_hfid(msg['payload'])
+        except hp.MMEError as e:
+            LOG.debug('%s : %s', mac, e)
+            return None
+
+    def web_model(self, ip):
+        """Model name shown by the adapter's web interface (TL-WPA8631P...), cached."""
+        cached = self.web_models.get(ip)
+        if cached and time.monotonic() - cached[0] < MODEL_CACHE_TTL:
+            return cached[1]
+        model = ''
+        try:
+            req = urllib.request.Request('http://%s/' % ip, headers={'User-Agent': 'Mozilla/5.0'})
+            with urllib.request.urlopen(req, timeout=3) as r:
+                model = hp.model_from_text(r.read(262144).decode('utf-8', 'replace'))
+        except Exception as e:  # noqa: BLE001
+            LOG.debug('Interface web de %s illisible : %s', ip, e)
+        self.web_models[ip] = (time.monotonic(), model)
+        return model
+
+    def add_clients(self, found):
+        """Sets found[mac]['clients'] = [{'mac', 'ip', 'name'}] for every adapter."""
+        ch = self.channel
+        adapters = set(found) | set(self.known)
+        behind = {mac: [] for mac in found}
+
+        def add(adapter, host):
+            if host in adapters or not hp.is_host_mac(host) or host in behind[adapter]:
+                return
+            behind[adapter].append(host)
+
+        for mac in found:
+            msg = ch.exchange(hp.bridge_info_request(mac, ch.mac), hp.CM_BRG_INFO | hp.MMTYPE_CNF, src=mac, timeout=1.0)
+            if msg is not None:
+                try:
+                    for host in hp.parse_bridge_info(msg['payload']):
+                        add(mac, host)
+                except hp.MMEError as e:
+                    LOG.debug('%s : CM_BRG_INFO illisible (%s)', mac, e)
+        # VS_NW_INFO also gives, for each peer, one host seen behind it
+        for dev in found.values():
+            for link in dev.get('links', []):
+                if link['mac'] in behind and link.get('bda'):
+                    add(link['mac'], link['bda'])
+        # this Jeedom is behind the local adapter, even if the adapter didn't list it
+        if self.local_mac in behind:
+            add(self.local_mac, ch.mac)
+
+        own_ip, network = hosts.interface_network(ch.interface)
+        if self.args.sweep > 0 and time.monotonic() - self.last_sweep > self.args.sweep:
+            self.last_sweep = time.monotonic()
+            threading.Thread(target=hosts.sweep, args=(own_ip, network), daemon=True).start()
+        if time.monotonic() - self.last_dns_reset > DNS_CACHE_TTL:
+            self.last_dns_reset = time.monotonic()
+            self.resolver.forget()
+
+        arp = hosts.read_arp()
+        if own_ip:
+            arp[ch.mac] = own_ip
+        names = self.resolver.names([arp[h] for macs in behind.values() for h in macs if h in arp])
+        for adapter, macs in behind.items():
+            clients = []
+            for host in macs:
+                ip = arp.get(host, '')
+                name = 'Jeedom' if host == ch.mac else names.get(ip, '') if ip else ''
+                client = {'mac': host, 'ip': ip, 'name': name}
+                if hp.macs_close(host, adapter):
+                    # the adapter's own Ethernet/Wi-Fi side: it has an IP stack (TL-WPA8631P...)
+                    client['self'] = True
+                    found[adapter]['own_mac'] = host
+                    if ip:
+                        found[adapter]['own_ip'] = ip
+                        model = self.web_model(ip)
+                        if model:
+                            found[adapter]['model'] = model
+                clients.append(client)
+            clients.sort(key=lambda c: (c['ip'] == '', tuple(int(x) for x in c['ip'].split('.')) if c['ip'] else (), c['mac']))
+            found[adapter]['clients'] = clients
 
     @staticmethod
     def ping(host):
@@ -385,6 +492,7 @@ def main():
     parser.add_argument('--pid', required=True)
     parser.add_argument('--poll', type=int, default=60)
     parser.add_argument('--interface', default='auto')
+    parser.add_argument('--sweep', type=int, default=600, help='balayage ARP du sous-réseau toutes les N s (0 = jamais)')
     args = parser.parse_args()
 
     level = {'debug': logging.DEBUG, 'info': logging.INFO, 'warning': logging.WARNING,

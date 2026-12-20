@@ -15,10 +15,12 @@ unit-tested on any OS.
 """
 
 import hashlib
+import re
 import struct
 
 ETH_P_HPAV = 0x88E1
 QCA_OUI = b'\x00\xb0\x52'
+BCM_OUI = b'\x00\x1f\x84'  # Broadcom vendor MMEs (serock/pla-util)
 BROADCAST = 'ff:ff:ff:ff:ff:ff'
 LOCALCAST = '00:b0:52:00:00:01'  # answered only by the adapter wired to this host
 MIN_FRAME = 60
@@ -28,6 +30,7 @@ MMTYPE_CNF = 0x0001
 
 # Standard HomePlug AV
 CC_DISCOVER_LIST = 0x0014
+CM_BRG_INFO = 0x6020  # hosts bridged behind a station (faifa homeplug_av.h, Wireshark brg_infos_cnf)
 # Qualcomm / Intellon
 MS_PB_ENC = 0x8000
 VS_SW_VER = 0xA000
@@ -35,6 +38,8 @@ VS_RS_DEV = 0xA01C
 VS_NW_INFO = 0xA038
 VS_SET_KEY = 0xA050
 VS_FAC_DEFAULTS = 0xA07C
+# Broadcom
+BCM_GET_HFID = 0xA05C
 
 PB_JOIN = 1
 PB_LEAVE = 2
@@ -151,6 +156,47 @@ def discover_list_request(dst, src):
     return homeplug_frame(dst, src, CC_DISCOVER_LIST, mmv=1)
 
 
+def bridge_info_request(dst, src):
+    return homeplug_frame(dst, src, CM_BRG_INFO, mmv=1)
+
+
+def bcm_hfid_request(dst, src, manufacturer=True):
+    """Broadcom only: Human Friendly ID set by the manufacturer (often the model
+    name) or by the user. Layout taken from pla-util get-hfid."""
+    payload = BCM_OUI + b'\x02' + (b'\x1b' if manufacturer else b'\x25')
+    return _pad(ethernet(dst, src) + struct.pack('<BH', 2, BCM_GET_HFID) + b'\x00\x00' + payload)
+
+
+def parse_bcm_hfid(payload):
+    """payload = what follows the FMI of the 0xA05D confirm."""
+    if len(payload) < 7 or payload[0:3] != BCM_OUI:
+        raise MMEError('HFID Broadcom illisible')
+    return payload[7:].split(b'\x00')[0].decode('utf-8', 'replace').strip()
+
+
+MODEL_PATTERN = re.compile(r'\b(TL-?W?PA\d{4}[A-Z]{0,3}(?:\s?(?:KIT|Kit))?)\b')
+
+
+def model_from_text(text):
+    """First TP-Link powerline model name found in a string (HFID, web page)."""
+    m = MODEL_PATTERN.search(text or '')
+    if not m:
+        return ''
+    model = m.group(1).upper().replace(' ', '')
+    if not model.startswith('TL-'):
+        model = 'TL-' + model[2:]
+    return model
+
+
+def macs_close(a, b, spread=4):
+    """True when two MACs share their OUI and differ by a few units: the PLC chip
+    and the Ethernet/Wi-Fi side of the same adapter get consecutive addresses."""
+    ra, rb = mac_to_bytes(a), mac_to_bytes(b)
+    if ra[:3] != rb[:3]:
+        return False
+    return abs(int.from_bytes(ra[3:], 'big') - int.from_bytes(rb[3:], 'big')) <= spread
+
+
 def set_key_request(dst, src, nmk, remote_mac=None, dak=None):
     """Sets the network key. Local adapter: PEKS=0x0F, no DAK. Remote adapter:
     the request goes to the local adapter with RDA = remote MAC and its DAK."""
@@ -202,7 +248,7 @@ def parse_sw_ver(payload):
     return {'status': status, 'device_class': dev_class, 'firmware': version, 'chip': chip, 'ident': ident}
 
 
-def _station(mac, tei, bda, tx, rx):
+def _station(mac, tei, bda, tx, rx):  # bda: a host seen behind that station
     return {'mac': bytes_to_mac(mac), 'tei': tei, 'bda': bytes_to_mac(bda), 'tx': tx, 'rx': rx}
 
 
@@ -266,6 +312,31 @@ def parse_nw_info_v0(payload):
             'cco_mac': bytes_to_mac(n[10:16]), 'cco_tei': n[16], 'stations': stations,
         })
     return networks
+
+
+def is_host_mac(mac):
+    """A unicast, non-null MAC address (bridged lists may carry padding)."""
+    raw = mac_to_bytes(mac)
+    return raw != b'\x00' * 6 and not (raw[0] & 0x01)
+
+
+def parse_bridge_info(payload):
+    """CM_BRG_INFO confirm: BSF(1) BTEI(1) NBDA(1) then NBDA MAC addresses.
+    Returns the list of host MACs bridged behind the answering station."""
+    if len(payload) < 1:
+        raise MMEError('CM_BRG_INFO trop court')
+    if payload[0] == 0 or len(payload) < 3:
+        return []  # this station bridges nothing
+    count = payload[2]
+    macs = []
+    for i in range(count):
+        raw = payload[3 + 6 * i:9 + 6 * i]
+        if len(raw) < 6:
+            break  # truncated list: keep what we have
+        mac = bytes_to_mac(raw)
+        if is_host_mac(mac) and mac not in macs:
+            macs.append(mac)
+    return macs
 
 
 def parse_status(payload):

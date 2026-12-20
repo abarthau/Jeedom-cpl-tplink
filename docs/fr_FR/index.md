@@ -61,6 +61,25 @@ En haut de la page du plugin, la carte montre tous les adaptateurs et les liaiso
 
 La carte reprend le dernier scan du démon et se redessine toutes les 15 secondes. Elle montre la capacité de chaque liaison, pas le volume de données qui y passe : les adaptateurs ne remontent pas ce trafic.
 
+## Appareils connectés derrière chaque CPL
+
+La fiche de chaque adaptateur liste les appareils branchés derrière lui (en Ethernet, ou en Wi-Fi pour un TL-WPA8631P), avec leur adresse MAC, leur adresse IP et leur nom. La carte affiche leur nombre, et le détail au survol d'un adaptateur.
+
+- Les CPL ne connaissent que les **adresses MAC**. Le démon demande à chaque adaptateur la liste des MAC qu'il relaie (message HomePlug AV standard `CM_BRG_INFO`).
+- L'**adresse IP** vient de la table ARP de Jeedom. Pour qu'elle soit plus complète, le démon envoie toutes les 10 minutes un paquet vide à chaque adresse du sous-réseau local (/22 maximum). Cette option se désactive dans la configuration du plugin.
+- Le **nom** vient de la résolution DNS inverse, que la plupart des box fournissent à partir des noms DHCP.
+- La liste peut être incomplète : un adaptateur ne garde que les appareils qui ont communiqué récemment, et un appareil sur un autre sous-réseau n'aura pas d'IP.
+
+## Type de CPL
+
+Le champ « Type détecté » de la fiche indique ce que le scan a appris :
+
+- un **TL-WPA8631P** a sa propre interface réseau, avec une adresse MAC voisine de celle de sa partie CPL. Le démon la repère, lit le nom du modèle sur sa page web et remplit son adresse IP ;
+- un CPL **sans interface IP** est signalé comme « CPL simple » (TL-PA8015P, TL-PA8010P…) ;
+- un CPL à puce **Broadcom** donne directement son nom de fabricant.
+
+Le champ « Modèle » est rempli automatiquement tant qu'il est sur « Autre » ; un modèle choisi à la main n'est jamais remplacé.
+
 ## Ajouter un adaptateur au réseau
 
 1. Branchez le nouvel adaptateur.

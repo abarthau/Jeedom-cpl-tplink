@@ -18,6 +18,8 @@ Les TL-PA8015P n'ont ni adresse IP ni interface web : on ne peut les gérer qu'a
 | **Mot de passe réseau** | changement de la clé du réseau CPL (NMK), en local ou à distance avec le mot de passe de l'appareil (DPW de l'étiquette) |
 | **Réinitialisation usine** | à distance |
 | **TL-WPA8631P** | en plus : joignabilité IP et lien vers son interface web (Wi-Fi) |
+| **Appareils connectés** | liste des appareils branchés derrière chaque CPL (MAC, adresse IP, nom) et leur nombre, historisé |
+| **Type de CPL** | détection automatique : un TL-WPA8631P est reconnu par son interface web, qui remplit aussi son IP ; un CPL sans IP est signalé comme CPL simple (TL-PA8015P…) |
 | **Carte du réseau** | vue graphique des adaptateurs avec, pour chaque liaison, une flèche par sens et son débit (couleur selon la qualité), rafraîchie toutes les 15 s |
 | **Découverte** | bouton « Scanner le réseau CPL » : les adaptateurs trouvés sont créés automatiquement |
 
