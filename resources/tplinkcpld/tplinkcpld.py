@@ -217,6 +217,18 @@ class Daemon:
             for mac, dev in found.items():
                 dev.update(self.network_info(mac) if dev['qca'] else {})
 
+            # 3b. Adapters that missed the broadcast (weak link, lost frame) but are
+            #     known to Jeedom or still listed by a peer: ask them directly
+            #     (also those only seen by the standard discovery: maybe Qualcomm after all)
+            listed = {l['mac'] for dev in found.values() for l in dev.get('links', [])}
+            unsure = {mac for mac, dev in found.items() if not dev['qca']}
+            for mac in sorted(((set(self.known) | listed) - set(found)) | unsure):
+                info = self.unicast_sw_ver(mac, tries=1 if mac in unsure else 2)
+                if info is not None:
+                    LOG.info('%s : répond en direct (absent de la réponse collective)', mac)
+                    found[mac] = {'firmware': info['firmware'], 'chip': info['chip'], 'qca': True}
+                    found[mac].update(self.network_info(mac))
+
             # 4. Devices bridged behind each adapter
             self.add_clients(found)
 
@@ -262,6 +274,17 @@ class Daemon:
         net = networks[0]
         links = [{'mac': s['mac'], 'tx': s['tx'], 'rx': s['rx'], 'bda': s['bda']} for s in net['stations']]
         return {'role': net['role'], 'tei': net['tei'], 'nid': net['nid'], 'cco': net['cco_mac'], 'links': links}
+
+    def unicast_sw_ver(self, mac, tries=2):
+        ch = self.channel
+        for _ in range(tries):
+            msg = ch.exchange(hp.sw_ver_request(mac, ch.mac), hp.VS_SW_VER | hp.MMTYPE_CNF, src=mac, timeout=1.0)
+            if msg is not None:
+                try:
+                    return hp.parse_sw_ver(msg['payload'])
+                except hp.MMEError:
+                    return None
+        return None
 
     def broadcom_hfid(self, mac):
         ch = self.channel

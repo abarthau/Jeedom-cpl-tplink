@@ -9,7 +9,7 @@
 var tplinkcplMap = (function () {
   var NS = 'http://www.w3.org/2000/svg'
   var W = 900
-  var BOX_W = 170
+  var BOX_W = 196
   var BOX_H = 72
 
   function el(name, attrs, parent) {
@@ -83,7 +83,8 @@ var tplinkcplMap = (function () {
     return ordered
   }
 
-  function drawArrow(svg, a, b, rate, offset, nameA, nameB) {
+  /** stale: one end is offline, the rate is what the other adapter still reports */
+  function drawArrow(svg, a, b, rate, offset, nameA, nameB, stale) {
     var ux = b.x - a.x
     var uy = b.y - a.y
     var len = Math.sqrt(ux * ux + uy * uy) || 1
@@ -92,23 +93,79 @@ var tplinkcplMap = (function () {
     var py = ux / len * offset
     var start = boxExit(a.x + px, a.y + py, b.x + px, b.y + py)
     var end = boxExit(b.x + px, b.y + py, a.x + px, a.y + py)
-    var color = rateColor(rate)
-    var width = rate === null ? 2 : Math.max(2, Math.min(7, rate / 120))
+    var color = stale ? '#95a5a6' : rateColor(rate)
+    var width = rate === null || stale ? 2 : Math.max(2, Math.min(7, rate / 120))
     var markerId = 'tplinkcplArrow' + color.replace('#', '')
     var g = el('g', { class: 'tplinkcplLink' }, svg)
-    el('title', {}, g).textContent = nameA + ' → ' + nameB + ' : ' + (rate === null ? '?' : rate + ' Mb/s (PHY)')
-    el('line', {
+    el('title', {}, g).textContent = nameA + ' → ' + nameB + ' : ' + (rate === null ? '?' : rate + ' Mb/s (PHY)') +
+      (stale ? ' — un des deux adaptateurs ne répond pas : valeur signalée par l\'autre, peut-être ancienne' : '')
+    var attrs = {
       x1: start.x, y1: start.y, x2: end.x, y2: end.y,
       stroke: color, 'stroke-width': width, 'stroke-linecap': 'round', 'marker-end': 'url(#' + markerId + ')'
-    }, g)
-    // label in the middle, pushed outwards on the side of this direction
-    // (text grows away from the line, so the two labels of a vertical link don't overlap)
-    var mx = (start.x + end.x) / 2 + px * 1.4
-    var my = (start.y + end.y) / 2 + py * 2.6 + 4
-    text(g, mx, my, rate === null ? '?' : rate + ' Mb/s', {
-      class: 'tplinkcplRate', fill: color, 'font-size': 13, 'font-weight': 'bold',
-      'text-anchor': px > 2 ? 'start' : (px < -2 ? 'end' : 'middle')
+    }
+    if (stale) {
+      attrs['stroke-dasharray'] = '5 5'
+      attrs.opacity = 0.7
+    }
+    el('line', attrs, g)
+    // the label is placed later, once every line and box is known (see placeLabels)
+    return {
+      start: start, end: end, nx: px / offset, ny: py / offset, color: color,
+      text: rate === null ? '?' : rate + ' Mb/s', title: g.firstChild.textContent
+    }
+  }
+
+  function overlaps(r, list) {
+    for (var i = 0; i < list.length; i++) {
+      var o = list[i]
+      if (r.x < o.x + o.w && r.x + r.w > o.x && r.y < o.y + o.h && r.y + r.h > o.y) return true
+    }
+    return false
+  }
+
+  /** Greedy placement: each rate slides along its own arrow (starting near the sender)
+   *  and away from it until it touches neither an adapter nor an already placed rate. */
+  function placeLabels(svg, labels, boxes, background) {
+    var placed = []
+    var steps = [0.3, 0.42, 0.2, 0.55, 0.66, 0.12, 0.75]
+    labels.forEach(function (l) {
+      var w = l.text.length * 7.3 + 8
+      var h = 18
+      var half = Math.abs(l.nx) * w / 2 + Math.abs(l.ny) * h / 2
+      var best = null
+      for (var e = 0; e <= 12 && !best; e += 12) {
+        for (var i = 0; i < steps.length; i++) {
+          var t = steps[i]
+          var cx = l.start.x + (l.end.x - l.start.x) * t + l.nx * (half + 3 + e)
+          var cy = l.start.y + (l.end.y - l.start.y) * t + l.ny * (half + 3 + e)
+          var r = { x: cx - w / 2, y: cy - h / 2, w: w, h: h }
+          if (!overlaps(r, boxes) && !overlaps(r, placed)) {
+            best = r
+            break
+          }
+        }
+      }
+      if (!best) { // crowded map: keep the default spot
+        var cx0 = l.start.x + (l.end.x - l.start.x) * 0.3 + l.nx * (half + 3)
+        var cy0 = l.start.y + (l.end.y - l.start.y) * 0.3 + l.ny * (half + 3)
+        best = { x: cx0 - w / 2, y: cy0 - h / 2, w: w, h: h }
+      }
+      placed.push(best)
+      var g = el('g', { class: 'tplinkcplRate' }, svg)
+      el('title', {}, g).textContent = l.title
+      el('rect', { x: best.x, y: best.y, width: best.w, height: best.h, rx: 4, fill: background, opacity: 0.85 }, g)
+      text(g, best.x + best.w / 2, best.y + 13, l.text, { fill: l.color, 'font-size': 12.5, 'font-weight': 'bold' })
     })
+  }
+
+  /** First non-transparent background behind the map, so rate labels mask the lines under them */
+  function backgroundOf(node) {
+    while (node && node.nodeType === 1) {
+      var bg = window.getComputedStyle(node).backgroundColor
+      if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg
+      node = node.parentNode
+    }
+    return '#ffffff'
   }
 
   function render(container, topology, options) {
@@ -141,8 +198,9 @@ var tplinkcplMap = (function () {
     placed.forEach(function (n) { byMac[n.mac] = n })
     var rates = directionalRates(topology.links || [])
 
-    // links: one pair of arrows per pair of online adapters that know each other
+    // links: one pair of arrows per pair of adapters that know each other
     var done = {}
+    var labels = []
     Object.keys(rates).forEach(function (key) {
       var macs = key.split('>')
       var a = byMac[macs[0]]
@@ -153,8 +211,9 @@ var tplinkcplMap = (function () {
       var ab = key in rates ? rates[key] : null
       var baKey = macs[1] + '>' + macs[0]
       var ba = baKey in rates ? rates[baKey] : null
-      drawArrow(svg, a, b, ab, 7, a.name, b.name)
-      drawArrow(svg, b, a, ba, 7, b.name, a.name)
+      var stale = !a.online || !b.online
+      labels.push(drawArrow(svg, a, b, ab, 7, a.name, b.name, stale))
+      labels.push(drawArrow(svg, b, a, ba, 7, b.name, a.name, stale))
     })
 
     // adapters
@@ -170,9 +229,9 @@ var tplinkcplMap = (function () {
         fill: n.online ? (n.local ? 'rgba(41,128,185,0.15)' : 'rgba(39,174,96,0.10)') : 'rgba(149,165,166,0.10)',
         stroke: stroke, 'stroke-width': n.local ? 3 : 2, 'stroke-dasharray': n.online ? '' : '6 4'
       }, g)
-      el('circle', { cx: 14, cy: 14, r: 5, fill: n.online ? '#2ecc71' : '#e74c3c' }, g)
-      var name = n.name.length > 20 ? n.name.substr(0, 19) + '…' : n.name
-      text(g, BOX_W / 2, 25, name, { 'font-size': 14, 'font-weight': 'bold', fill: 'currentColor' })
+      el('circle', { cx: 12, cy: 12, r: 5, fill: n.online ? '#2ecc71' : '#e74c3c' }, g)
+      var name = n.name.length > 24 ? n.name.substr(0, 23) + '…' : n.name
+      text(g, BOX_W / 2 + 4, 27, name, { 'font-size': 13.5, 'font-weight': 'bold', fill: 'currentColor' })
       var details = []
       if (!n.online) details.push('hors ligne')
       else {
@@ -194,6 +253,12 @@ var tplinkcplMap = (function () {
       })
       el('title', {}, g).textContent = tip
     })
+
+    // rates last, on top of everything, avoiding the adapters and each other
+    var boxes = placed.map(function (n) {
+      return { x: n.x - BOX_W / 2 - 4, y: n.y - BOX_H / 2 - 4, w: BOX_W + 8, h: BOX_H + 8 }
+    })
+    placeLabels(svg, labels, boxes, options.background || backgroundOf(container))
   }
 
   return { render: render, directionalRates: directionalRates }

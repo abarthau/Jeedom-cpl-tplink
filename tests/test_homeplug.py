@@ -139,6 +139,7 @@ class FakeChannel:
         self.mac = HOST
         self.sent = []
         self.remote_online = True
+        self.remote_misses_broadcast = False  # weak link: broadcast lost, unicast answered
 
     def exchange(self, frame, cnf_type, src=None, timeout=1.0, collect=False):
         self.sent.append(frame)
@@ -148,6 +149,8 @@ class FakeChannel:
         adapters = [LOCAL] + ([REMOTE] if self.remote_online else [])
         if t == hp.VS_SW_VER:
             targets = adapters if dst == hp.BROADCAST else [LOCAL] if dst == hp.LOCALCAST else [dst]
+            if dst == hp.BROADCAST and self.remote_misses_broadcast:
+                targets = [LOCAL]
             answers = [reply(m, HOST, 0xA001, sw_ver_payload()) for m in targets if m in adapters]
         elif t == hp.CC_DISCOVER_LIST:
             answers = [reply(m, HOST, 0x0015, b'\x00', mmv=1, vendor=False) for m in adapters + ['aa:aa:aa:00:00:01']]
@@ -212,6 +215,13 @@ class DaemonTests(unittest.TestCase):
         self.d.scan()
         self.d.scan()
         self.assertEqual(self.state()[REMOTE]['clients'], [])
+
+    def test_unicast_retry(self):
+        self.d.channel.remote_misses_broadcast = True
+        self.d.scan()
+        s = self.state()
+        self.assertTrue(s[REMOTE]['online'])
+        self.assertEqual(s[REMOTE]['links'][0]['tx'], 700)
 
     def state(self):
         return {d['mac']: d for d in self.sent[-1]['devices']}

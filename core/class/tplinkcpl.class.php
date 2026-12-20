@@ -184,6 +184,12 @@ class tplinkcpl extends eqLogic {
             $names[$eqLogic->getLogicalId()] = $eqLogic->getName();
         }
         $created = false;
+        $silent = array(); // adapters that don't answer: their links are only what peers still report
+        foreach ($message['devices'] as $device) {
+            if (empty($device['online'])) {
+                $silent[self::normalizeMac($device['mac'])] = true;
+            }
+        }
         foreach ($message['devices'] as $device) {
             $mac = self::normalizeMac($device['mac']);
             if ($mac == '') {
@@ -201,7 +207,7 @@ class tplinkcpl extends eqLogic {
             if (!$eqLogic->getIsEnable()) {
                 continue;
             }
-            $eqLogic->applyState($device, $names);
+            $eqLogic->applyState($device, $names, $silent);
         }
         if ($created) {
             self::syncDaemonIfRunning();
@@ -291,7 +297,7 @@ class tplinkcpl extends eqLogic {
         return $eqLogic;
     }
 
-    public function applyState($device, $names) {
+    public function applyState($device, $names, $silent = array()) {
         $online = !empty($device['online']);
         $this->checkAndUpdateCmd('online', $online ? 1 : 0);
         $this->checkAndUpdateCmd('local', !empty($device['local']) ? 1 : 0);
@@ -325,7 +331,7 @@ class tplinkcpl extends eqLogic {
             $tx += intval($link['tx']);
             $rx += intval($link['rx']);
             $label = isset($names[$peer]) ? $names[$peer] : strtoupper($peer);
-            $parts[] = $label . ' ↑' . intval($link['tx']) . ' ↓' . intval($link['rx']);
+            $parts[] = $label . ' ↑' . intval($link['tx']) . ' ↓' . intval($link['rx']) . (isset($silent[$peer]) ? ' (' . __('ne répond pas', __FILE__) . ')' : '');
         }
         $count = count($links);
         $this->checkAndUpdateCmd('peers', $count);

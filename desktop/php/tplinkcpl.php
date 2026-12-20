@@ -68,11 +68,12 @@ function tplinkcpl_value($eqLogic, $logicalId) {
         foreach ($eqLogics as $eqLogic) {
             $opacity = ($eqLogic->getIsEnable()) ? '' : 'disableCard';
             $online = tplinkcpl_value($eqLogic, 'online') == 1;
-            echo '<div class="eqLogicDisplayCard cursor ' . $opacity . '" data-eqLogic_id="' . $eqLogic->getId() . '">';
+            echo '<div class="eqLogicDisplayCard cursor ' . $opacity . '" data-eqLogic_id="' . $eqLogic->getId() . '" style="position:relative;">';
+            // state as a dot in the corner: the card keeps the standard Jeedom layout (long names stay readable)
+            echo '<i class="fas fa-circle" style="position:absolute;top:6px;right:8px;font-size:0.9em;color:' . ($online ? '#2ecc71' : '#e74c3c') . ';" title="' . ($online ? '{{en ligne}}' : '{{hors ligne}}') . '"></i>';
             echo '<img src="' . $plugin->getPathImgIcon() . '">';
             echo '<br>';
             echo '<span class="name">' . $eqLogic->getHumanName(true, true) . '</span>';
-            echo '<span class="label ' . ($online ? 'label-success' : 'label-danger') . '" style="font-size:0.8em;">' . ($online ? '{{en ligne}}' : '{{hors ligne}}') . '</span>';
             echo '<span class="hiddenAsCard displayTableRight hidden">' . strtoupper($eqLogic->getLogicalId()) . '</span>';
             echo '</div>';
         }
@@ -86,12 +87,12 @@ function tplinkcpl_value($eqLogic, $logicalId) {
             $online = tplinkcpl_value($eqLogic, 'online') == 1;
             $model = $eqLogic->getConfiguration('model', 'other');
             echo '<tr>';
-            echo '<td><a href="index.php?v=d&m=tplinkcpl&p=tplinkcpl&id=' . $eqLogic->getId() . '">' . $eqLogic->getHumanName(true) . '</a></td>';
-            echo '<td>' . htmlspecialchars($model == 'other' ? '' : $model) . '</td>';
+            echo '<td><a href="index.php?v=d&m=tplinkcpl&p=tplinkcpl&id=' . $eqLogic->getId() . '">' . htmlspecialchars($eqLogic->getName()) . '</a></td>';
+            echo '<td style="white-space:nowrap;">' . htmlspecialchars($model == 'other' ? $eqLogic->getConfiguration('detectedType') : $model) . '</td>';
             echo '<td><code>' . strtoupper($eqLogic->getLogicalId()) . '</code></td>';
             echo '<td><span class="label ' . ($online ? 'label-success' : 'label-danger') . '">' . ($online ? '{{en ligne}}' : '{{hors ligne}}') . '</span></td>';
             echo '<td>' . htmlspecialchars(tplinkcpl_value($eqLogic, 'role')) . '</td>';
-            echo '<td>' . ($online ? intval(tplinkcpl_value($eqLogic, 'rate_tx')) . ' / ' . intval(tplinkcpl_value($eqLogic, 'rate_rx')) . ' Mb/s' : '') . '</td>';
+            echo '<td style="white-space:nowrap;">' . ($online ? intval(tplinkcpl_value($eqLogic, 'rate_tx')) . ' / ' . intval(tplinkcpl_value($eqLogic, 'rate_rx')) . ' Mb/s' : '') . '</td>';
             echo '<td style="font-size:0.9em;">' . htmlspecialchars(tplinkcpl_value($eqLogic, 'links')) . '</td>';
             echo '<td style="font-size:0.85em;">' . htmlspecialchars($eqLogic->getConfiguration('firmware')) . '</td>';
             echo '<td style="font-size:0.85em;">' . htmlspecialchars(tplinkcpl_value($eqLogic, 'last_seen')) . '</td>';
