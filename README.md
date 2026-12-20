@@ -18,6 +18,7 @@ Les TL-PA8015P n'ont ni adresse IP ni interface web : on ne peut les gérer qu'a
 | **Mot de passe réseau** | changement de la clé du réseau CPL (NMK), en local ou à distance avec le mot de passe de l'appareil (DPW de l'étiquette) |
 | **Réinitialisation usine** | à distance |
 | **TL-WPA8631P** | en plus : joignabilité IP et lien vers son interface web (Wi-Fi) |
+| **Carte du réseau** | vue graphique des adaptateurs avec, pour chaque liaison, une flèche par sens et son débit (couleur selon la qualité), rafraîchie toutes les 15 s |
 | **Découverte** | bouton « Scanner le réseau CPL » : les adaptateurs trouvés sont créés automatiquement |
 
 Non couvert : allumage/extinction des LED et mode économie d'énergie (commandes propriétaires TP-Link non documentées), réglages Wi-Fi du TL-WPA8631P (passer par son interface web).

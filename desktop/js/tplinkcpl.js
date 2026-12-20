@@ -76,6 +76,43 @@ $('#bt_tplinkcplWeb').off('click').on('click', function () {
   }
 })
 
+/* Network map (plugin page): redrawn from the last scan, every 15 s while visible */
+function tplinkcplLoadMap() {
+  var container = document.getElementById('div_tplinkcplMap')
+  if (!container || !$(container).is(':visible')) {
+    return
+  }
+  tplinkcplAjax({ action: 'topology' }, function (topology) {
+    tplinkcplMap.render(container, topology, {
+      emptyText: '{{Aucun scan pour le moment : démarrez le démon puis lancez un scan.}}',
+      onClick: function (node) {
+        window.location.href = 'index.php?v=d&m=tplinkcpl&p=tplinkcpl&id=' + node.id
+      }
+    })
+    var label = ''
+    if (topology.time) {
+      var d = new Date(topology.time * 1000)
+      label = '{{Dernier scan}} ' + d.toLocaleTimeString()
+    }
+    $('#span_tplinkcplMapTime').text(label)
+  })
+}
+
+if (document.getElementById('div_tplinkcplMap')) {
+  tplinkcplLoadMap()
+  if (window.tplinkcplMapTimer) {
+    clearInterval(window.tplinkcplMapTimer)
+  }
+  window.tplinkcplMapTimer = setInterval(function () {
+    if (!document.getElementById('div_tplinkcplMap')) {
+      clearInterval(window.tplinkcplMapTimer) // left the plugin page
+      return
+    }
+    tplinkcplLoadMap()
+  }, 15000)
+  $('#bt_tplinkcplMapRefresh').off('click').on('click', tplinkcplLoadMap)
+}
+
 /* Builds one row of the commands table (commands are created by the plugin, only display options are editable). */
 function addCmdToTable(_cmd) {
   if (!isset(_cmd)) {

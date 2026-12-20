@@ -205,6 +205,73 @@ class tplinkcpl extends eqLogic {
         if ($created) {
             self::syncDaemonIfRunning();
         }
+        self::saveTopology($message['devices']);
+    }
+
+    /** Keeps the last scan as nodes + links for the network map of the plugin page. */
+    private static function saveTopology($devices) {
+        $links = array();
+        $seen = array();
+        foreach ($devices as $device) {
+            $mac = self::normalizeMac($device['mac']);
+            if ($mac == '') {
+                continue;
+            }
+            $seen[$mac] = $device;
+            if (empty($device['online']) || !isset($device['links']) || !is_array($device['links'])) {
+                continue;
+            }
+            foreach ($device['links'] as $link) {
+                $peer = self::normalizeMac($link['mac']);
+                if ($peer != '') {
+                    $links[] = array('from' => $mac, 'to' => $peer, 'tx' => intval($link['tx']), 'rx' => intval($link['rx']));
+                }
+            }
+        }
+        $nodes = array();
+        foreach (eqLogic::byType(__CLASS__) as $eqLogic) {
+            $mac = $eqLogic->getLogicalId();
+            $device = isset($seen[$mac]) ? $seen[$mac] : array();
+            unset($seen[$mac]);
+            $nodes[] = array(
+                'mac' => $mac,
+                'id' => $eqLogic->getId(),
+                'name' => $eqLogic->getName(),
+                'model' => $eqLogic->getConfiguration('model', 'other'),
+                'online' => !empty($device['online']),
+                'local' => !empty($device['local']),
+                'role' => isset($device['role']) ? $device['role'] : '',
+            );
+        }
+        foreach ($seen as $mac => $device) { // adapters on the network without equipment
+            $nodes[] = array(
+                'mac' => $mac, 'id' => null, 'name' => strtoupper($mac), 'model' => 'other',
+                'online' => !empty($device['online']), 'local' => !empty($device['local']),
+                'role' => isset($device['role']) ? $device['role'] : '',
+            );
+        }
+        cache::set('tplinkcpl::topology', json_encode(array('time' => time(), 'nodes' => $nodes, 'links' => $links)), 0);
+    }
+
+    public static function getTopology() {
+        $topology = json_decode(cache::byKey('tplinkcpl::topology')->getValue(''), true);
+        if (!is_array($topology)) {
+            $topology = array('time' => null, 'nodes' => array(), 'links' => array());
+        }
+        // names may have changed since the last scan
+        $names = array();
+        foreach (eqLogic::byType(__CLASS__) as $eqLogic) {
+            $names[$eqLogic->getLogicalId()] = $eqLogic;
+        }
+        foreach ($topology['nodes'] as &$node) {
+            if (isset($names[$node['mac']])) {
+                $node['name'] = $names[$node['mac']]->getName();
+                $node['id'] = $names[$node['mac']]->getId();
+                $node['model'] = $names[$node['mac']]->getConfiguration('model', 'other');
+            }
+        }
+        unset($node);
+        return $topology;
     }
 
     private static function createFromScan($mac, $device) {

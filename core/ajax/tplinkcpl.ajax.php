@@ -20,6 +20,10 @@ try {
         ajax::success(array('created' => count(eqLogic::byType('tplinkcpl')) - $before));
     }
 
+    if (init('action') == 'topology') {
+        ajax::success(tplinkcpl::getTopology());
+    }
+
     if (init('action') == 'deviceAction') {
         $eqLogic = tplinkcpl::byId(init('id'));
         if (!is_object($eqLogic) || $eqLogic->getEqType_name() != 'tplinkcpl') {

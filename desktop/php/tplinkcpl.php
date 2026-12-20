@@ -35,6 +35,23 @@ function tplinkcpl_value($eqLogic, $logicalId) {
       </div>
     </div>
 
+    <?php if (count($eqLogics) > 0) { ?>
+    <legend><i class="fas fa-project-diagram"></i> {{Carte du réseau CPL}}
+      <span class="pull-right" style="font-size:0.75em;font-weight:normal;">
+        <span id="span_tplinkcplMapTime"></span>
+        <a class="btn btn-xs btn-default" id="bt_tplinkcplMapRefresh" title="{{Rafraîchir la carte}}"><i class="fas fa-sync"></i></a>
+      </span>
+    </legend>
+    <div id="div_tplinkcplMap" style="margin-bottom:5px;"></div>
+    <div class="text-center" style="font-size:0.85em;opacity:0.8;margin-bottom:15px;">
+      {{Chaque flèche est un sens de transmission, avec son débit PHY :}}
+      <span style="color:#27ae60;font-weight:bold;">≥ 300 Mb/s</span> ·
+      <span style="color:#f39c12;font-weight:bold;">100 – 300</span> ·
+      <span style="color:#e74c3c;font-weight:bold;">&lt; 100</span> ·
+      {{cadre bleu : adaptateur relié à Jeedom ; pointillés : hors ligne. Survolez une flèche pour le détail, cliquez sur un adaptateur pour l'ouvrir.}}
+    </div>
+    <?php } ?>
+
     <legend><i class="fas fa-plug"></i> {{Mes adaptateurs CPL}}</legend>
     <?php
     if (count($eqLogics) == 0) {
@@ -251,5 +268,6 @@ function tplinkcpl_value($eqLogic, $logicalId) {
   </div>
 </div>
 
+<?php include_file('desktop', 'tplinkcplMap', 'js', 'tplinkcpl'); ?>
 <?php include_file('desktop', 'tplinkcpl', 'js', 'tplinkcpl'); ?>
 <?php include_file('core', 'plugin.template', 'js'); ?>

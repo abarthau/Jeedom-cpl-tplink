@@ -50,6 +50,17 @@ Jeedom doit être en **Ethernet** : en Wi-Fi, les trames HomePlug ne passent en 
 
 Les débits sont des débits **PHY** (débits de la couche physique, entre adaptateurs). Le débit utile réel en est à peu près la moitié.
 
+## Carte du réseau
+
+En haut de la page du plugin, la carte montre tous les adaptateurs et les liaisons entre eux :
+
+- chaque liaison est dessinée par **deux flèches**, une par sens de transmission, avec le débit PHY de ce sens (émission de l'un = réception de l'autre) ;
+- couleur : vert ≥ 300 Mb/s, orange entre 100 et 300, rouge < 100 ; l'épaisseur suit le débit ;
+- cadre bleu : l'adaptateur relié à Jeedom ; pointillés : adaptateur hors ligne ;
+- survol d'une flèche : détail du sens ; clic sur un adaptateur : ouverture de sa fiche.
+
+La carte reprend le dernier scan du démon et se redessine toutes les 15 secondes. Elle montre la capacité de chaque liaison, pas le volume de données qui y passe : les adaptateurs ne remontent pas ce trafic.
+
 ## Ajouter un adaptateur au réseau
 
 1. Branchez le nouvel adaptateur.
