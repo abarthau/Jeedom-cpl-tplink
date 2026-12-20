@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 430" width="760" height="430" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <rect width="760" height="430" rx="10" fill="#f4f5f7" stroke="#d5d9de"/>
+  <path d="M0 10a10 10 0 0 1 10-10h740a10 10 0 0 1 10 10v26H0z" fill="#2f353b"/>
+  <circle cx="18" cy="18" r="5" fill="#e0605a"/><circle cx="34" cy="18" r="5" fill="#e3b341"/><circle cx="50" cy="18" r="5" fill="#5fb85a"/>
+  <text x="70" y="23" font-size="13" fill="#e8eaed">Plugins  ›  Gestion des plugins  ›  CPL TP-Link</text>
+  <text x="748" y="422" font-size="10.5" text-anchor="end" fill="#9aa3ad">Schéma simplifié : l'interface peut varier selon la version de Jeedom</text>
+
+  <!-- Configuration -->
+  <rect x="20" y="52" width="350" height="128" rx="6" fill="#fff" stroke="#d5d9de"/>
+  <text x="34" y="76" font-size="14" font-weight="700" fill="#333">Configuration</text>
+  <text x="34" y="104" font-size="12.5" fill="#555">Statut</text>
+  <rect x="160" y="91" width="66" height="19" rx="4" fill="#5fb85a"/>
+  <text x="193" y="104.5" font-size="12" font-weight="700" text-anchor="middle" fill="#fff">Actif</text>
+  <rect x="34" y="136" width="100" height="30" rx="5" fill="#5fb85a" stroke="#f08c00" stroke-width="3"/>
+  <text x="84" y="156" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">Activer</text>
+  <circle cx="146" cy="151" r="13" fill="#f08c00"/>
+  <text x="146" y="156" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+
+  <!-- Démon -->
+  <rect x="390" y="52" width="350" height="128" rx="6" fill="#fff" stroke="#d5d9de"/>
+  <text x="404" y="76" font-size="14" font-weight="700" fill="#333">Démon</text>
+  <text x="404" y="104" font-size="12.5" fill="#555">Statut</text>
+  <rect x="530" y="91" width="66" height="19" rx="4" fill="#5fb85a"/>
+  <text x="563" y="104.5" font-size="12" font-weight="700" text-anchor="middle" fill="#fff">OK</text>
+  <text x="404" y="128" font-size="12.5" fill="#555">Gestion auto</text>
+  <text x="530" y="128" font-size="12.5" fill="#333">Activée</text>
+  <rect x="404" y="140" width="120" height="30" rx="5" fill="#5fb85a" stroke="#f08c00" stroke-width="3"/>
+  <text x="464" y="160" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">(Re)Démarrer</text>
+  <circle cx="536" cy="155" r="13" fill="#f08c00"/>
+  <text x="536" y="160" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+  <text x="560" y="160" font-size="11.5" fill="#7a8591">aucune dépendance</text>
+
+  <!-- Paramètres -->
+  <rect x="20" y="194" width="720" height="206" rx="6" fill="#fff" stroke="#d5d9de"/>
+  <text x="36" y="218" font-size="14" font-weight="700" fill="#333">Réseau CPL</text>
+  <text x="36" y="250" font-size="13" fill="#555">Interface réseau</text>
+  <rect x="300" y="232" width="200" height="27" rx="6" fill="#fff" stroke="#f08c00" stroke-width="2"/>
+  <text x="310" y="250" font-size="13" fill="#222">auto (route par défaut)</text>
+  <path d="M482 242l5 5 5-5" fill="none" stroke="#777" stroke-width="1.6"/>
+  <text x="36" y="284" font-size="13" fill="#555">Intervalle de scan (s)</text>
+  <rect x="300" y="266" width="80" height="27" rx="6" fill="#fff" stroke="#c8cdd3"/>
+  <text x="310" y="284" font-size="13" fill="#222">60</text>
+  <text x="36" y="318" font-size="13" fill="#555">Créer automatiquement les adaptateurs détectés</text>
+  <rect x="380" y="304" width="16" height="16" rx="3" fill="#2f7fd8"/>
+  <path d="M383.5 312.5l3 3 6-6" fill="none" stroke="#fff" stroke-width="2"/>
+  <text x="36" y="350" font-size="13" fill="#555">Rechercher les adresses IP des appareils</text>
+  <rect x="380" y="336" width="16" height="16" rx="3" fill="#2f7fd8"/>
+  <path d="M383.5 344.5l3 3 6-6" fill="none" stroke="#fff" stroke-width="2"/>
+  <text x="36" y="382" font-size="13" fill="#555">Port interne du démon</text>
+  <rect x="300" y="364" width="80" height="27" rx="6" fill="#fff" stroke="#c8cdd3"/>
+  <text x="310" y="382" font-size="13" fill="#222">55131</text>
+  <circle cx="512" cy="246" r="13" fill="#f08c00"/>
+  <text x="512" y="251" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+  <text x="532" y="250" font-size="11.5" fill="#7a8591">« auto » convient presque</text>
+  <text x="532" y="265" font-size="11.5" fill="#7a8591">toujours ; sinon la carte</text>
+  <text x="532" y="280" font-size="11.5" fill="#7a8591">Ethernet du Jeedom (eth0…)</text>
+  <rect x="624" y="362" width="104" height="30" rx="5" fill="#5fb85a" stroke="#f08c00" stroke-width="3"/>
+  <text x="676" y="382" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">Sauvegarder</text>
+</svg>

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" width="760" height="330" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <rect width="760" height="330" rx="10" fill="#f4f5f7" stroke="#d5d9de"/>
+  <path d="M0 10a10 10 0 0 1 10-10h740a10 10 0 0 1 10 10v26H0z" fill="#2f353b"/>
+  <circle cx="18" cy="18" r="5" fill="#e0605a"/><circle cx="34" cy="18" r="5" fill="#e3b341"/><circle cx="50" cy="18" r="5" fill="#5fb85a"/>
+  <text x="70" y="23" font-size="13" fill="#e8eaed">Réglages  ›  Système  ›  Configuration</text>
+  <text x="748" y="322" font-size="10.5" text-anchor="end" fill="#9aa3ad">Schéma simplifié : l'interface peut varier selon la version de Jeedom</text>
+  <rect x="20" y="52" width="73.19999999999999" height="30" rx="5" fill="#e6e9ec" stroke="#d5d9de" stroke-width="1"/>
+  <text x="56.599999999999994" y="72" font-size="13" text-anchor="middle" fill="#333">Général</text>
+  <rect x="99.19999999999999" y="52" width="88.39999999999999" height="30" rx="5" fill="#e6e9ec" stroke="#d5d9de" stroke-width="1"/>
+  <text x="143.39999999999998" y="72" font-size="13" text-anchor="middle" fill="#333">Interface</text>
+  <rect x="193.59999999999997" y="52" width="73.19999999999999" height="30" rx="5" fill="#e6e9ec" stroke="#d5d9de" stroke-width="1"/>
+  <text x="230.19999999999996" y="72" font-size="13" text-anchor="middle" fill="#333">Réseaux</text>
+  <rect x="272.79999999999995" y="52" width="50.4" height="30" rx="5" fill="#e6e9ec" stroke="#d5d9de" stroke-width="1"/>
+  <text x="297.99999999999994" y="72" font-size="13" text-anchor="middle" fill="#333">Logs</text>
+  <rect x="329.19999999999993" y="52" width="164.4" height="30" rx="5" fill="#fff" stroke="#f08c00" stroke-width="2"/>
+  <text x="411.3999999999999" y="72" font-size="13" font-weight="700" text-anchor="middle" fill="#333">Mises à jour/Market</text>
+  <rect x="499.5999999999999" y="52" width="58" height="30" rx="5" fill="#e6e9ec" stroke="#d5d9de" stroke-width="1"/>
+  <text x="528.5999999999999" y="72" font-size="13" text-anchor="middle" fill="#333">Cache</text>
+  <circle cx="330" cy="50" r="13" fill="#f08c00"/>
+  <text x="330" y="55" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+  <rect x="20" y="96" width="720" height="200" rx="6" fill="#fff" stroke="#d5d9de"/>
+  <rect x="36" y="112" width="150" height="168" rx="6" fill="#f4f5f7" stroke="#d5d9de"/>
+  <text x="56" y="140" font-size="13.5" fill="#444">Market</text>
+  <rect x="42" y="156" width="138" height="30" rx="5" fill="#dfe9f6" stroke="#2f7fd8"/>
+  <text x="56" y="176" font-size="13.5" font-weight="700" fill="#1d5fa8">GitHub</text>
+  <text x="56" y="212" font-size="13.5" fill="#444">Fichier</text>
+  <text x="56" y="248" font-size="13.5" fill="#444">URL</text>
+  <circle cx="196" cy="171" r="13" fill="#f08c00"/>
+  <text x="196" y="176" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+  <text x="216" y="132" font-size="15" font-weight="700" fill="#333">GitHub</text>
+  <rect x="216" y="150" width="18" height="18" rx="3" fill="#2f7fd8" stroke="#f08c00" stroke-width="2.5"/>
+  <path d="M220 159.5l3.5 3.5 6.5-7" fill="none" stroke="#fff" stroke-width="2.2"/>
+  <text x="244" y="164" font-size="13" fill="#333">Activer GitHub</text>
+  <circle cx="370" cy="159" r="13" fill="#f08c00"/>
+  <text x="370" y="164" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+  <text x="216" y="205" font-size="13" fill="#555">Token</text>
+  <rect x="286" y="186" width="300" height="28" rx="6" fill="#fff" stroke="#c8cdd3" stroke-width="1"/>
+  <text x="296" y="205" font-size="13" fill="#a0a7ae">laisser vide (dépôt public)</text>
+  <text x="216" y="246" font-size="12" fill="#7a8591">Le token n'est utile que pour un dépôt privé : inutile ici.</text>
+  <rect x="620" y="250" width="104" height="30" rx="5" fill="#5fb85a" stroke="#f08c00" stroke-width="3"/>
+  <text x="672" y="270" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">Sauvegarder</text>
+  <circle cx="610" cy="265" r="13" fill="#f08c00"/>
+  <text x="610" y="270" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+</svg>

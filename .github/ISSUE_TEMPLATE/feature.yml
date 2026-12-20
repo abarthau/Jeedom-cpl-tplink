@@ -1,0 +1,16 @@
+name: 💡 Idée ou nouveau modèle
+description: Proposer une fonctionnalité, ou signaler un modèle de CPL testé
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Votre idée
+      description: Ce que vous aimeriez pouvoir faire, ou le modèle de CPL que vous avez testé (et ce qui fonctionne).
+    validations:
+      required: true
+  - type: textarea
+    id: capture
+    attributes:
+      label: Capture réseau (facultatif)
+      description: Pour une fonction de tpPLC absente du plugin (LED, économie d'énergie…), une capture Wireshark avec le filtre « eth.type == 0x88e1 » pendant l'action permet de l'ajouter. Joignez le fichier .pcapng.

@@ -4,6 +4,7 @@
 
 - Appareils connectés derrière chaque CPL : MAC, adresse IP (table ARP, balayage léger du sous-réseau) et nom, dans la fiche, sur la carte et en commandes.
 - Détection du type de CPL : TL-WPA8631P reconnu par son interface web (IP remplie automatiquement), CPL simple sans IP, nom fabricant des puces Broadcom.
+- Documentation illustrée (carte, architecture, fiche, installation pas à pas), FAQ, exemples de scénarios, formulaires d'issue GitHub.
 
 ## 2026-12-20 — 1.1
 

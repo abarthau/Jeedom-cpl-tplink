@@ -2,7 +2,11 @@
 
 Ce plugin surveille et pilote les adaptateurs CPL TP-Link (TL-PA8015P, TL-WPA8631P, TL-PA8010P…) directement depuis Jeedom, sans l'utilitaire tpPLC.
 
+<p align="center"><img src="../images/carte-reseau.svg" alt="Carte du réseau CPL"></p>
+
 ## Principe
+
+<p align="center"><img src="../images/architecture.svg" alt="Fonctionnement du plugin"></p>
 
 Les adaptateurs CPL se gèrent avec des messages « HomePlug AV » envoyés au niveau Ethernet (ethertype `0x88E1`), pas en IP. Le démon du plugin :
 
@@ -15,6 +19,8 @@ Il recommence à chaque intervalle de scan (60 s par défaut).
 
 ## Configuration du plugin
 
+<p align="center"><img src="../images/install-3-config.svg" alt="Configuration du plugin"></p>
+
 | Paramètre | Rôle |
 |---|---|
 | Interface réseau | carte Ethernet reliée aux CPL (`auto` = celle de la route par défaut) |
@@ -25,6 +31,12 @@ Il recommence à chaque intervalle de scan (60 s par défaut).
 Jeedom doit être en **Ethernet** : en Wi-Fi, les trames HomePlug ne passent en général pas.
 
 ## Équipements
+
+Le bouton **Scanner le réseau CPL** de la page du plugin crée un équipement par CPL trouvé. Vous pouvez aussi en ajouter un à la main avec son adresse MAC.
+
+<p align="center"><img src="../images/install-4-scan.svg" alt="Scanner le réseau CPL"></p>
+
+<p align="center"><img src="../images/fiche-adaptateur.svg" alt="Fiche d'un adaptateur"></p>
 
 | Champ | Utilité |
 |---|---|

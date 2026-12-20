@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 📖 Documentation
+    url: https://abarthau.github.io/Jeedom-cpl-tplink/fr_FR/
+    about: Installation, commandes, carte du réseau, dépannage.

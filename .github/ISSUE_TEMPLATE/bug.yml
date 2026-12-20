@@ -1,0 +1,52 @@
+name: 🐞 Problème
+description: Quelque chose ne fonctionne pas comme prévu
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci de prendre le temps de signaler un problème ! Avant d'envoyer, consultez la [documentation](https://abarthau.github.io/Jeedom-cpl-tplink/fr_FR/) (section Dépannage).
+  - type: textarea
+    id: description
+    attributes:
+      label: Que se passe-t-il ?
+      description: Ce que vous faites, ce que vous attendiez, ce qui arrive.
+    validations:
+      required: true
+  - type: input
+    id: models
+    attributes:
+      label: Modèles et versions matérielles des CPL
+      description: Indiquées sur l'étiquette (« Ver: x.x »).
+      placeholder: 2 × TL-PA8015P v3, 1 × TL-WPA8631P v4
+    validations:
+      required: true
+  - type: input
+    id: chip
+    attributes:
+      label: Puce et firmware affichés dans la fiche du CPL
+      placeholder: QCA7500, MAC-QCA7500-2.10.0.0032-02-20200114-CS
+  - type: input
+    id: jeedom
+    attributes:
+      label: Versions de Jeedom et de Debian
+      placeholder: Jeedom 4.4.19, Debian 12
+    validations:
+      required: true
+  - type: dropdown
+    id: network
+    attributes:
+      label: Comment Jeedom est-il relié au réseau ?
+      options:
+        - Ethernet
+        - Wi-Fi
+        - Docker (network_mode host)
+        - Autre
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Extrait du log tplinkcpld (en mode Debug)
+      description: Configuration du plugin → Logs → Debug, reproduisez le problème, puis copiez les lignes concernées.
+      render: text

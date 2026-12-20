@@ -1,56 +1,222 @@
-# Plugin Jeedom — CPL TP-Link
+<p align="center"><img src="plugin_info/tplinkcpl_icon.png" width="120" alt="Icône du plugin"></p>
 
-Supervision et pilotage local des adaptateurs CPL (courant porteur) TP-Link, **sans l'utilitaire tpPLC** :
-TL-PA8015P, TL-WPA8631P, TL-PA8010P et, plus largement, les adaptateurs HomePlug AV / AV2 à puce Qualcomm (QCA7500, QCA7420…).
+<h1 align="center">Jeedom – CPL TP-Link</h1>
 
-Les TL-PA8015P n'ont ni adresse IP ni interface web : on ne peut les gérer qu'avec des trames « HomePlug AV »
-(niveau Ethernet, ethertype `0x88E1`). Le démon du plugin parle directement ce protocole, comme le fait tpPLC.
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL%20v3-blue.svg" alt="Licence GPL v3"></a>
+  <img src="https://img.shields.io/badge/Jeedom-4.2%2B-green.svg" alt="Jeedom 4.2+">
+  <img src="https://img.shields.io/badge/Debian-11%2B-red.svg" alt="Debian 11+">
+  <img src="https://img.shields.io/badge/d%C3%A9pendances-aucune-brightgreen.svg" alt="Aucune dépendance">
+  <a href="https://github.com/abarthau/Jeedom-cpl-tplink/releases"><img src="https://img.shields.io/github/v/tag/abarthau/Jeedom-cpl-tplink?label=version" alt="Version"></a>
+</p>
 
-## Ce que fait le plugin
+<p align="center">
+  Plugin Jeedom <b>gratuit</b> pour <b>voir et piloter</b> vos adaptateurs CPL TP-Link<br>
+  (TL-PA8015P, TL-WPA8631P…) <b>sans l'utilitaire tpPLC</b>, et sans cloud.<br>
+  📖 <a href="https://abarthau.github.io/Jeedom-cpl-tplink/fr_FR/">Documentation complète</a>
+</p>
 
-| | |
-|---|---|
-| **Présence** | commande « Connecté » par adaptateur (hors ligne après deux scans sans réponse) |
-| **Réseau** | rôle (CCo / STA), adaptateur local, liens vers chaque autre adaptateur avec débits PHY ↑/↓, débit moyen historisé |
-| **Infos** | puce, firmware, identifiant de réseau (NID) |
-| **Redémarrage** | à distance, par l'adaptateur (commande utilisable en scénario) |
-| **Appairage** | équivalent du bouton Pair (rejoindre) ou sortie du réseau |
-| **Mot de passe réseau** | changement de la clé du réseau CPL (NMK), en local ou à distance avec le mot de passe de l'appareil (DPW de l'étiquette) |
-| **Réinitialisation usine** | à distance |
-| **TL-WPA8631P** | en plus : joignabilité IP et lien vers son interface web (Wi-Fi) |
-| **Appareils connectés** | liste des appareils branchés derrière chaque CPL (MAC, adresse IP, nom) et leur nombre, historisé |
-| **Type de CPL** | détection automatique : un TL-WPA8631P est reconnu par son interface web, qui remplit aussi son IP ; un CPL sans IP est signalé comme CPL simple (TL-PA8015P…) |
-| **Carte du réseau** | vue graphique des adaptateurs avec, pour chaque liaison, une flèche par sens et son débit (couleur selon la qualité), rafraîchie toutes les 15 s |
-| **Découverte** | bouton « Scanner le réseau CPL » : les adaptateurs trouvés sont créés automatiquement |
+<p align="center"><img src="docs/images/carte-reseau.svg" alt="Carte du réseau CPL : adaptateurs, débits dans chaque sens, appareils"></p>
 
-Non couvert : allumage/extinction des LED et mode économie d'énergie (commandes propriétaires TP-Link non documentées), réglages Wi-Fi du TL-WPA8631P (passer par son interface web).
+---
+
+## Sommaire
+
+- [Pourquoi ce plugin](#pourquoi-ce-plugin)
+- [Fonctionnalités](#fonctionnalités)
+- [Comment ça marche](#comment-ça-marche)
+- [Compatibilité](#compatibilité)
+- [Prérequis](#prérequis)
+- [Installation depuis GitHub (hors Market)](#installation-depuis-github-hors-market)
+- [Exemples d'utilisation](#exemples-dutilisation)
+- [Questions fréquentes](#questions-fréquentes)
+- [Dépannage rapide](#dépannage-rapide)
+- [Signaler un problème](#signaler-un-problème)
+- [Pour les développeurs](#pour-les-développeurs)
+- [Licence et mentions](#licence-et-mentions)
+
+## Pourquoi ce plugin
+
+Un TL-PA8015P n'a ni adresse IP ni interface web. Sans l'utilitaire Windows tpPLC, impossible de savoir s'il est branché, à quel débit il communique, ou de le redémarrer. Quand Internet rame à l'étage, on débranche et rebranche au hasard…
+
+Ce plugin met tout cela dans Jeedom : **une carte du réseau CPL**, l'état de chaque adaptateur, les appareils branchés derrière, et les actions de maintenance, utilisables aussi dans vos **scénarios**.
+
+## Fonctionnalités
+
+<img src="docs/images/fiche-adaptateur.svg" width="430" align="right" alt="Fiche d'un adaptateur CPL">
+
+- 🗺️ **Carte du réseau** : chaque liaison avec son débit **dans chaque sens**, en couleur selon la qualité
+- 🟢 **Présence** de chaque CPL (connecté / hors ligne), utilisable en alerte
+- 📶 **Débits PHY** par liaison et **débit moyen historisé** (graphes Jeedom)
+- 💻 **Appareils connectés** derrière chaque CPL : nom, adresse IP, adresse MAC
+- 🔎 **Découverte automatique** : un clic crée un équipement par CPL trouvé
+- 🏷️ **Type de CPL détecté** : un TL-WPA8631P est reconnu et son IP remplie
+- 🔄 **Redémarrage** à distance, même pour un CPL sans IP
+- 🔗 **Appairage** (bouton Pair virtuel) et sortie du réseau
+- 🔑 **Mot de passe du réseau CPL** modifiable depuis Jeedom
+- ♻️ **Réinitialisation usine** (avec confirmation)
+- ⚙️ Démon Python **sans aucune dépendance** à installer
+
+<br clear="right">
+
+## Comment ça marche
+
+<p align="center"><img src="docs/images/architecture.svg" alt="Schéma : le démon parle aux CPL en trames HomePlug AV, à travers le CPL local"></p>
+
+Les CPL ne se gèrent pas en IP. Ils comprennent des trames Ethernet spéciales, les messages de gestion **HomePlug AV** (type `0x88E1`). C'est ce qu'utilise tpPLC, et c'est ce que fait le démon du plugin :
+
+1. le Jeedom, branché en **Ethernet**, envoie ces trames au CPL le plus proche (le *CPL local*) ;
+2. les trames traversent le courant porteur : **tous** les CPL de la maison répondent ;
+3. le démon en déduit la présence, les débits et les appareils derrière chaque CPL, et transmet les actions.
+
+Tout reste **local** : aucun compte, aucun cloud. Les formats de trames suivent le code de référence publié par Qualcomm ([open-plc-utils](https://github.com/qca/open-plc-utils)).
+
+## Compatibilité
+
+| Adaptateur | Supervision | Actions | Remarque |
+|---|---|---|---|
+| **TL-PA8015P** | ✅ | ✅ | CPL simple, sans IP |
+| **TL-WPA8631P** | ✅ | ✅ | + IP surveillée, lien vers son interface web (Wi-Fi) |
+| TL-PA8010P et autres CPL TP-Link à puce **Qualcomm** (QCA7500, QCA7420…) | ✅ | ✅ | même protocole |
+| CPL à puce **Broadcom** | présence et modèle | ❌ | débits et actions non disponibles |
+| CPL d'autres marques à puce Qualcomm | ✅ probable | ✅ probable | non testé |
+
+> ℹ️ Le plugin est récent : vos retours (modèle, version matérielle, ce qui marche ou non) sont précieux. [Ouvrez une issue](https://github.com/abarthau/Jeedom-cpl-tplink/issues/new/choose).
+
+Non couvert pour l'instant : extinction des LED et mode économie d'énergie (commandes TP-Link non documentées), réglages Wi-Fi du TL-WPA8631P (passer par son interface web).
 
 ## Prérequis
 
-- Jeedom 4.2+ sur Debian 11/12, **branché en Ethernet** sur le même réseau local qu'un des adaptateurs CPL.
-- `python3` (présent de base) ; aucune dépendance à installer.
-- Le démon tourne en root via `sudo` (nécessaire pour émettre des trames Ethernet brutes).
-- Docker : le conteneur doit être en `network_mode: host`.
-- Puces Broadcom (certains CPL TP-Link récents) : détectées comme présentes, mais sans débits ni actions.
+| | |
+|---|---|
+| **Jeedom** | 4.2 ou plus récent |
+| **Système** | Debian 11 ou plus récent, `python3` (présent de base) |
+| **Réseau** | Jeedom branché **en Ethernet** sur le même réseau local qu'un CPL (via la box ou un switch). En Wi-Fi, les trames CPL ne passent en général pas. |
+| **Droits** | Le démon tourne en root via `sudo`, comme le permet toute installation Jeedom standard |
+| **Docker** | Possible, avec `network_mode: host` |
 
-## Installation (hors Market, depuis GitHub)
+## Installation depuis GitHub (hors Market)
 
-1. *Plugins → Gestion des plugins → Sources* : activer **GitHub**.
-2. *Ajouter un plugin* → type **GitHub**, ID logique `tplinkcpl`, utilisateur `abarthau`, dépôt `Jeedom-cpl-tplink`, branche `main`.
-3. Activer le plugin, choisir l'interface réseau dans sa configuration (`auto` convient en général), démarrer le démon.
-4. Page du plugin → **Scanner le réseau CPL**.
-5. Pour chaque adaptateur : le renommer, choisir son modèle, et éventuellement saisir son IP (TL-WPA8631P) et son mot de passe d'appareil (DPW).
+Comptez 5 minutes. Il n'y a **aucune dépendance** à installer.
 
-Documentation complète : [docs/fr_FR/index.md](docs/fr_FR/index.md).
+### Étape 1 – Autoriser les sources GitHub (une seule fois)
 
-## Développement
+Menu **Réglages → Système → Configuration**, onglet **Mises à jour/Market**, section **GitHub** : cochez **Activer GitHub** (le token est inutile, le dépôt est public), puis **Sauvegarder**.
+
+<p align="center"><img src="docs/images/install-1-github.svg" alt="Activer GitHub dans la configuration de Jeedom"></p>
+
+### Étape 2 – Ajouter le plugin
+
+Menu **Plugins → Gestion des plugins**, bouton **Plugins**, source **GitHub** :
+
+| Champ | Valeur |
+|---|---|
+| ID logique du plugin | `tplinkcpl` |
+| Utilisateur ou organisation du dépôt | `abarthau` |
+| Nom du dépôt | `Jeedom-cpl-tplink` |
+| Branche | `main` |
+
+<p align="center"><img src="docs/images/install-2-source.svg" alt="Ajouter le plugin depuis GitHub"></p>
+
+> ⚠️ L'ID logique doit être exactement `tplinkcpl`, en minuscules. Une autre valeur installe le plugin dans un mauvais dossier.
+
+### Étape 3 – Activer et démarrer le démon
+
+Dans *Gestion des plugins*, cliquez sur la tuile **CPL TP-Link**, puis :
+
+1. **Activer** le plugin ;
+2. vérifier l'**interface réseau** (`auto` convient presque toujours) et **Sauvegarder** ;
+3. **(Re)Démarrer** le démon.
+
+<p align="center"><img src="docs/images/install-3-config.svg" alt="Page de configuration du plugin"></p>
+
+### Étape 4 – Scanner le réseau CPL
+
+Menu **Plugins → Monitoring → CPL TP-Link**, bouton **Scanner le réseau CPL**. Après une dizaine de secondes, un équipement est créé par CPL trouvé. Renommez-les (Salon, Bureau…) et rangez-les dans vos pièces.
+
+<p align="center"><img src="docs/images/install-4-scan.svg" alt="Scanner le réseau CPL"></p>
+
+> 🔎 Pour savoir quel CPL est lequel : l'adresse MAC est imprimée sur l'étiquette de chaque adaptateur, et un TL-WPA8631P est reconnu automatiquement.
+
+## Exemples d'utilisation
+
+- **Alerte quand un CPL tombe** : scénario déclenché quand la commande *Connecté* du CPL du bureau passe à 0 pendant 5 minutes, puis notification.
+- **Auto-réparation** : si le *Débit réception moyen* du CPL du bureau passe sous 50 Mb/s, lancer la commande **Redémarrer**.
+- **Redémarrage hebdomadaire** du CPL Wi-Fi, la nuit, par un scénario programmé.
+- **Suivi dans le temps** : les débits moyens et le nombre d'appareils connectés sont historisés, pour repérer une multiprise qui dégrade la liaison.
+- **Présence** : repérer un téléphone qui apparaît derrière le CPL Wi-Fi du salon.
+
+## Questions fréquentes
+
+<details>
+<summary><b>Faut-il garder tpPLC ?</b></summary>
+
+Non, le plugin fait l'essentiel depuis Jeedom. Les deux peuvent cohabiter.
+</details>
+
+<details>
+<summary><b>Les débits affichés sont plus élevés que mes tests de vitesse : pourquoi ?</b></summary>
+
+Ce sont les débits **PHY**, c'est-à-dire la capacité brute de la liaison électrique. Le débit utile réel en est en général à peu près la moitié. Ils restent le meilleur indicateur de la qualité d'une liaison et de son évolution.
+</details>
+
+<details>
+<summary><b>Pourquoi certains appareils n'ont pas d'adresse IP ?</b></summary>
+
+Les CPL ne connaissent que les adresses MAC. Le plugin retrouve l'IP dans la table ARP du Jeedom, qu'il complète par un balayage léger du sous-réseau toutes les 10 minutes. Un appareil en veille, ou sur un autre sous-réseau, peut rester sans IP.
+</details>
+
+<details>
+<summary><b>Est-ce risqué de changer le mot de passe du réseau CPL ?</b></summary>
+
+Il faut respecter l'ordre : d'abord les CPL distants (avec le code « PWD » de leur étiquette), puis le CPL local en dernier. En cas d'erreur, le bouton Pair des adaptateurs permet toujours de les réassocier. La [documentation](https://abarthau.github.io/Jeedom-cpl-tplink/fr_FR/) détaille la marche à suivre.
+</details>
+
+<details>
+<summary><b>Mon Jeedom est en Wi-Fi, ça peut marcher ?</b></summary>
+
+En général non : les trames CPL sont des trames Ethernet que les points d'accès Wi-Fi ne relaient pas toujours. Branchez Jeedom en Ethernet sur la box ou sur un switch du même réseau qu'un CPL.
+</details>
+
+## Dépannage rapide
+
+| Symptôme | Que faire |
+|---|---|
+| Démon NOK, « Socket brut refusé » | L'utilisateur `www-data` doit pouvoir utiliser `sudo` (installation Jeedom standard). |
+| Aucun CPL trouvé | Vérifiez l'interface dans la configuration et que Jeedom est en Ethernet. Passez le log `tplinkcpld` en *Debug* : chaque trame émise et reçue y apparaît. |
+| CPL « non Qualcomm » | Puce Broadcom : présence et modèle suivis, débits et actions non disponibles. |
+| Un CPL reste hors ligne | Il est déclaré hors ligne après deux scans sans réponse. Vérifiez qu'il est dans le même réseau CPL (même mot de passe réseau). |
+
+Plus de détails dans la [documentation](https://abarthau.github.io/Jeedom-cpl-tplink/fr_FR/).
+
+## Signaler un problème
+
+Ouvrez une [issue](https://github.com/abarthau/Jeedom-cpl-tplink/issues/new/choose) en indiquant :
+
+- le modèle et la version matérielle de vos CPL (étiquette : « Ver: x.x ») ;
+- les versions de Jeedom et de Debian ;
+- l'extrait du log `tplinkcpld` en mode *Debug* au moment du problème.
+
+## Pour les développeurs
+
+```
+plugin_info/          info.json, installation, page de configuration, icône
+core/class/           classe PHP du plugin (équipements, commandes, démon, carte)
+core/php/             point d'entrée des messages du démon
+desktop/              page du plugin, carte du réseau (SVG, sans bibliothèque)
+resources/tplinkcpld/ démon Python : trames HomePlug AV (homeplug.py), MAC → IP (hosts.py)
+tests/                tests unitaires (réseau CPL simulé), lancés sous n'importe quel OS
+docs/                 documentation et illustrations (publiées par GitHub Pages)
+```
 
 ```
 python3 -m unittest discover -s tests
 ```
 
-Les formats de trames suivent [open-plc-utils](https://github.com/qca/open-plc-utils) (Qualcomm, licence BSD).
+Les contributions sont les bienvenues, en particulier des captures réseau de tpPLC (Wireshark, filtre `eth.type == 0x88e1`) pour ajouter les LED et le mode économie d'énergie.
 
-## Licence
+## Licence et mentions
 
-GPL v3.
+Ce plugin est distribué sous licence [GNU GPL v3 ou ultérieure](LICENSE). Les formats de trames s'appuient sur [open-plc-utils](https://github.com/qca/open-plc-utils) (Qualcomm Atheros, licence BSD), sur faifa et sur [pla-util](https://github.com/serock/pla-util).
+
+Plugin communautaire et indépendant : il n'est ni développé, ni soutenu, ni approuvé par TP-Link. « TP-Link » et les noms de modèles cités sont des marques de leurs propriétaires respectifs.
