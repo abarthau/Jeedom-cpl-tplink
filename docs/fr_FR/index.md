@@ -19,7 +19,7 @@ Il recommence à chaque intervalle de scan (60 s par défaut).
 
 ## Configuration du plugin
 
-<p align="center"><img src="../images/install-3-config.svg" alt="Configuration du plugin"></p>
+<p align="center"><img src="../images/capture-install-3-config.png" alt="Configuration du plugin"></p>
 
 | Paramètre | Rôle |
 |---|---|
@@ -34,9 +34,9 @@ Jeedom doit être en **Ethernet** : en Wi-Fi, les trames HomePlug ne passent en 
 
 Le bouton **Scanner le réseau CPL** de la page du plugin crée un équipement par CPL trouvé. Vous pouvez aussi en ajouter un à la main avec son adresse MAC.
 
-<p align="center"><img src="../images/install-4-scan.svg" alt="Scanner le réseau CPL"></p>
+<p align="center"><img src="../images/capture-install-4-scan.png" alt="Scanner le réseau CPL"></p>
 
-<p align="center"><img src="../images/fiche-adaptateur.svg" alt="Fiche d'un adaptateur"></p>
+<p align="center"><img src="../images/capture-fiche.png" alt="Fiche d'un adaptateur (MAC, IP et firmware masqués)"></p>
 
 | Champ | Utilité |
 |---|---|

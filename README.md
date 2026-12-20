@@ -44,8 +44,6 @@ Ce plugin met tout cela dans Jeedom : **une carte du réseau CPL**, l'état de c
 
 ## Fonctionnalités
 
-<img src="docs/images/fiche-adaptateur.svg" width="430" align="right" alt="Fiche d'un adaptateur CPL">
-
 - 🗺️ **Carte du réseau** : chaque liaison avec son débit **dans chaque sens**, en couleur selon la qualité
 - 🟢 **Présence** de chaque CPL (connecté / hors ligne), utilisable en alerte
 - 📶 **Débits PHY** par liaison et **débit moyen historisé** (graphes Jeedom)
@@ -57,6 +55,9 @@ Ce plugin met tout cela dans Jeedom : **une carte du réseau CPL**, l'état de c
 - 🔑 **Mot de passe du réseau CPL** modifiable depuis Jeedom
 - ♻️ **Réinitialisation usine** (avec confirmation)
 - ⚙️ Démon Python **sans aucune dépendance** à installer
+
+<p align="center"><img src="docs/images/capture-fiche.png" alt="Fiche d'un adaptateur CPL : type détecté, actions, appareils connectés (données personnelles masquées)"><br>
+  <sub>La fiche d'un TL-WPA8631P : type détecté, actions et appareils connectés derrière lui (MAC, IP et firmware masqués).</sub></p>
 
 <br clear="right">
 
@@ -104,7 +105,7 @@ Comptez 5 minutes. Il n'y a **aucune dépendance** à installer.
 
 Menu **Réglages → Système → Configuration**, onglet **Mises à jour/Market**, section **GitHub** : cochez **Activer GitHub** (le token est inutile, le dépôt est public), puis **Sauvegarder**.
 
-<p align="center"><img src="docs/images/install-1-github.svg" alt="Activer GitHub dans la configuration de Jeedom"></p>
+<p align="center"><img src="docs/images/capture-install-1-github.png" alt="Activer GitHub dans la configuration de Jeedom"></p>
 
 ### Étape 2 – Ajouter le plugin
 
@@ -117,7 +118,7 @@ Menu **Plugins → Gestion des plugins**, bouton **Plugins**, source **GitHub** 
 | Nom du dépôt | `Jeedom-cpl-tplink` |
 | Branche | `main` |
 
-<p align="center"><img src="docs/images/install-2-source.svg" alt="Ajouter le plugin depuis GitHub"></p>
+<p align="center"><img src="docs/images/capture-install-2-source.png" alt="Ajouter le plugin depuis GitHub"></p>
 
 > ⚠️ L'ID logique doit être exactement `tplinkcpl`, en minuscules. Une autre valeur installe le plugin dans un mauvais dossier.
 
@@ -129,13 +130,13 @@ Dans *Gestion des plugins*, cliquez sur la tuile **CPL TP-Link**, puis :
 2. vérifier l'**interface réseau** (`auto` convient presque toujours) et **Sauvegarder** ;
 3. **(Re)Démarrer** le démon.
 
-<p align="center"><img src="docs/images/install-3-config.svg" alt="Page de configuration du plugin"></p>
+<p align="center"><img src="docs/images/capture-install-3-config.png" alt="Page de configuration du plugin"></p>
 
 ### Étape 4 – Scanner le réseau CPL
 
 Menu **Plugins → Monitoring → CPL TP-Link**, bouton **Scanner le réseau CPL**. Après une dizaine de secondes, un équipement est créé par CPL trouvé. Renommez-les (Salon, Bureau…) et rangez-les dans vos pièces.
 
-<p align="center"><img src="docs/images/install-4-scan.svg" alt="Scanner le réseau CPL"></p>
+<p align="center"><img src="docs/images/capture-install-4-scan.png" alt="Scanner le réseau CPL"></p>
 
 > 🔎 Pour savoir quel CPL est lequel : l'adresse MAC est imprimée sur l'étiquette de chaque adaptateur, et un TL-WPA8631P est reconnu automatiquement.
 
