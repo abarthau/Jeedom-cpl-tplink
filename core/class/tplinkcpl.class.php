@@ -100,7 +100,14 @@ class tplinkcpl extends eqLogic {
         sleep(1);
     }
 
+    /** Test seam: when set, receives the messages instead of the daemon (tests/php) */
+    public static $testSender = null;
+
     public static function sendToDaemon($params) {
+        if (self::$testSender !== null) {
+            call_user_func(self::$testSender, $params);
+            return;
+        }
         $deamon_info = self::deamon_info();
         if ($deamon_info['state'] != 'ok') {
             throw new Exception(__('Le démon n\'est pas démarré', __FILE__));
@@ -147,6 +154,252 @@ class tplinkcpl extends eqLogic {
     }
 
     /* ------------------------------------------------------------------ */
+    /* Whole network                                                      */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * Network-wide operation, remote adapters first and the local one last.
+     *   reboot_all  : reboots every adapter
+     *   set_nmk_all : new network password on every adapter (DPW of each remote required)
+     * Usable in a scenario code block: tplinkcpl::networkAction('reboot_all');
+     */
+    public static function networkAction($action, $value = null) {
+        if (!in_array($action, array('reboot_all', 'set_nmk_all'))) {
+            throw new Exception(__('Action réseau inconnue : ', __FILE__) . $action);
+        }
+        if ($action == 'set_nmk_all') {
+            $value = trim((string) $value);
+            if ($value == '' || strlen($value) > 64) {
+                throw new Exception(__('Le mot de passe réseau doit faire de 1 à 64 caractères', __FILE__));
+            }
+            // checked here too, for an immediate answer (the daemon checks again with its own view)
+            $missing = array();
+            foreach (eqLogic::byType(__CLASS__, true) as $eqLogic) {
+                if (self::isOnline($eqLogic) && !self::isLocal($eqLogic) && trim($eqLogic->getConfiguration('dpw')) == '') {
+                    $missing[] = $eqLogic->getName();
+                }
+            }
+            if (count($missing) > 0) {
+                throw new Exception(__('Renseignez d\'abord le mot de passe de l\'appareil (DPW, sur l\'étiquette) de : ', __FILE__) . implode(', ', $missing));
+            }
+        }
+        log::add(__CLASS__, 'info', 'Action réseau : ' . $action);
+        self::sendToDaemon(array('action' => 'network', 'cmd' => $action, 'value' => $value));
+    }
+
+    private static function isOnline($eqLogic) {
+        $cmd = $eqLogic->getCmd('info', 'online');
+        return is_object($cmd) && $cmd->execCmd() == 1;
+    }
+
+    private static function isLocal($eqLogic) {
+        $cmd = $eqLogic->getCmd('info', 'local');
+        return is_object($cmd) && $cmd->execCmd() == 1;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Automatic watchdog (every minute)                                  */
+    /* ------------------------------------------------------------------ */
+
+    public static function cron() {
+        if (config::byKey('watchdogEnable', __CLASS__, 0) != 1) {
+            return;
+        }
+        $info = self::deamon_info();
+        if ($info['state'] != 'ok') {
+            return;
+        }
+        try {
+            self::watchdog(time());
+        } catch (Exception $e) {
+            log::add(__CLASS__, 'error', 'Surveillance automatique : ' . $e->getMessage());
+        }
+    }
+
+    /** Monitored adapters offline for at least the configured delay */
+    private static function watchdogOffline($now, $delay) {
+        $offline = array();
+        foreach (eqLogic::byType(__CLASS__, true) as $eqLogic) {
+            if ($eqLogic->getConfiguration('watchdogIgnore', 0) == 1) {
+                continue;
+            }
+            $cmd = $eqLogic->getCmd('info', 'online');
+            if (!is_object($cmd) || $cmd->execCmd() === '' || $cmd->execCmd() == 1) {
+                continue;
+            }
+            $since = strtotime($cmd->getValueDate());
+            if ($since !== false && $now - $since >= $delay) {
+                $offline[] = $eqLogic;
+            }
+        }
+        return $offline;
+    }
+
+    /**
+     * One watchdog round. State in cache: step reached for the current outage,
+     * time of the last action, actions of the day.
+     */
+    public static function watchdog($now) {
+        $delay = 60 * max(2, intval(config::byKey('watchdogDelay', __CLASS__, 5)));
+        $minOffline = max(1, intval(config::byKey('watchdogMinOffline', __CLASS__, 1)));
+        $cooldown = 60 * max(5, intval(config::byKey('watchdogCooldown', __CLASS__, 30)));
+        $maxPerDay = max(1, intval(config::byKey('watchdogMaxPerDay', __CLASS__, 4)));
+        $mode = config::byKey('watchdogAction', __CLASS__, 'local');
+
+        $state = json_decode(cache::byKey('tplinkcpl::watchdog')->getValue(''), true);
+        if (!is_array($state)) {
+            $state = array('step' => 0, 'last' => 0, 'day' => '', 'count' => 0);
+        }
+        if ($state['day'] != date('Y-m-d', $now)) {
+            $state['day'] = date('Y-m-d', $now);
+            $state['count'] = 0;
+        }
+
+        $offline = self::watchdogOffline($now, $delay);
+        if (count($offline) < $minOffline) {
+            if ($state['step'] != 0) { // also after the daily limit (-1)
+                log::add(__CLASS__, 'info', 'Surveillance automatique : réseau rétabli');
+                message::add(__CLASS__, __('Surveillance automatique : réseau CPL rétabli', __FILE__));
+            }
+            $state['step'] = 0;
+            cache::set('tplinkcpl::watchdog', json_encode($state), 0);
+            return 'ok';
+        }
+        if ($now - $state['last'] < $cooldown) {
+            return 'cooldown';
+        }
+        if ($state['count'] >= $maxPerDay) {
+            if ($state['step'] >= 0) { // say it once
+                $state['step'] = -1;
+                message::add(__CLASS__, __('Surveillance automatique : nombre maximal d\'actions du jour atteint, plus aucun redémarrage automatique avant demain', __FILE__));
+                cache::set('tplinkcpl::watchdog', json_encode($state), 0);
+            }
+            return 'limit';
+        }
+
+        $names = implode(', ', array_map(function ($e) { return $e->getName(); }, $offline));
+        $plugs = array();
+        foreach ($offline as $eqLogic) {
+            if ($eqLogic->getConfiguration('plugOff') != '' && $eqLogic->getConfiguration('plugOn') != '') {
+                $plugs[] = $eqLogic;
+            }
+        }
+        // 1st action of an outage: reboot through the CPL network; if it did not help: power cut (when a plug is set)
+        if ($state['step'] >= 1 && count($plugs) > 0) {
+            $done = 'coupure de l\'alimentation de ' . implode(', ', array_map(function ($e) { return $e->getName(); }, $plugs));
+            $run = function () use ($plugs) {
+                foreach ($plugs as $eqLogic) {
+                    $eqLogic->powerCycle();
+                }
+            };
+        } else {
+            $local = null;
+            if ($mode != 'network') {
+                foreach (eqLogic::byType(__CLASS__, true) as $eqLogic) {
+                    if (self::isLocal($eqLogic)) {
+                        $local = $eqLogic;
+                    }
+                }
+            }
+            if (is_object($local)) {
+                $done = 'redémarrage de l\'adaptateur local ' . $local->getName();
+                $run = function () use ($local) { $local->deviceAction('reboot'); };
+            } else {
+                $done = 'redémarrage de tout le réseau CPL, l\'adaptateur local en dernier';
+                $run = function () { self::networkAction('reboot_all'); };
+            }
+        }
+        // state saved before acting: a slow action (power cut) must not be started twice
+        $state['step'] = max(0, $state['step']) + 1;
+        $state['last'] = $now;
+        $state['count']++;
+        cache::set('tplinkcpl::watchdog', json_encode($state), 0);
+        $text = 'Surveillance automatique : ' . $names . ' hors ligne → ' . $done;
+        log::add(__CLASS__, 'warning', $text);
+        message::add(__CLASS__, $text);
+        $run();
+        return 'action';
+    }
+
+    /** Power cycle through the plug commands chosen on the equipment page */
+    public function powerCycle() {
+        try {
+            $off = cmd::byString($this->getConfiguration('plugOff'));
+            $on = cmd::byString($this->getConfiguration('plugOn'));
+        } catch (Exception $e) {
+            $off = $on = null;
+        }
+        if (!is_object($off) || !is_object($on)) {
+            throw new Exception($this->getHumanName() . ' : ' . __('commandes de la prise introuvables', __FILE__));
+        }
+        $off->execCmd();
+        sleep(max(5, intval(config::byKey('watchdogPlugOffTime', __CLASS__, 15))));
+        $on->execCmd();
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Firmware                                                           */
+    /* ------------------------------------------------------------------ */
+
+    /** Numeric part of a Qualcomm firmware string ("…-2.10.0.32-…" → [2,10,0,32]) */
+    public static function firmwareVersion($firmware) {
+        if (!preg_match('/(\d+(?:\.\d+){2,})/', (string) $firmware, $m)) {
+            return null;
+        }
+        return array_map('intval', explode('.', $m[1]));
+    }
+
+    /**
+     * Compares the firmwares of adapters of the same model.
+     * Returns [eqLogic id => newest firmware of that model] for the adapters that are behind.
+     */
+    public static function outdatedFirmwares() {
+        $byModel = array();
+        foreach (eqLogic::byType(__CLASS__) as $eqLogic) {
+            $model = $eqLogic->getConfiguration('model', 'other');
+            $version = self::firmwareVersion($eqLogic->getConfiguration('firmware'));
+            if ($model == 'other' || $version === null) {
+                continue;
+            }
+            $byModel[$model][] = array($eqLogic, $version);
+        }
+        $outdated = array();
+        foreach ($byModel as $list) {
+            $newest = null;
+            foreach ($list as $item) {
+                if ($newest === null || self::compareVersions($item[1], $newest[1]) > 0) {
+                    $newest = $item;
+                }
+            }
+            foreach ($list as $item) {
+                if (self::compareVersions($item[1], $newest[1]) < 0) {
+                    $outdated[$item[0]->getId()] = $newest[0]->getConfiguration('firmware');
+                }
+            }
+        }
+        return $outdated;
+    }
+
+    private static function compareVersions($a, $b) {
+        for ($i = 0; $i < max(count($a), count($b)); $i++) {
+            $x = isset($a[$i]) ? $a[$i] : 0;
+            $y = isset($b[$i]) ? $b[$i] : 0;
+            if ($x != $y) {
+                return $x < $y ? -1 : 1;
+            }
+        }
+        return 0;
+    }
+
+    /** TP-Link download page of a model (firmwares and tpPLC) */
+    public static function downloadUrl($model) {
+        if (!isset(self::MODELS[$model]) || $model == 'other') {
+            return '';
+        }
+        return 'https://www.tp-link.com/fr/support/download/' . strtolower($model) . '/';
+    }
+
+    /* ------------------------------------------------------------------ */
     /* Messages from the daemon                                           */
     /* ------------------------------------------------------------------ */
 
@@ -168,9 +421,14 @@ class tplinkcpl extends eqLogic {
                 self::updateState($message);
                 break;
             case 'command_result':
-                $eqLogic = eqLogic::byLogicalId(self::normalizeMac($message['mac']), __CLASS__);
                 $text = (string) $message['message'];
                 log::add(__CLASS__, $message['ok'] ? 'info' : 'error', $text);
+                if ($message['mac'] == '') { // network-wide operation: shown in the Jeedom message centre
+                    message::add(__CLASS__, $text);
+                    config::save('lastNetworkAction', date('d/m H:i') . ' ' . $text, __CLASS__);
+                    break;
+                }
+                $eqLogic = eqLogic::byLogicalId(self::normalizeMac($message['mac']), __CLASS__);
                 if (is_object($eqLogic)) {
                     $eqLogic->checkAndUpdateCmd('last_action', date('d/m H:i') . ' ' . $text);
                 }

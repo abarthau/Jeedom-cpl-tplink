@@ -117,6 +117,55 @@ Le mot de passe réseau (clé NMK) isole votre réseau CPL de celui des voisins.
 
 Si vous changez d'abord l'adaptateur local, les autres ne sont plus joignables : il faut alors leur appliquer la même clé à la main, avec le bouton Pair ou un reset. Un mot de passe vide remet la valeur d'usine `HomePlugAV`.
 
+Le plus simple est de changer **tout le réseau d'un coup** (section suivante).
+
+## Opérations sur tout le réseau
+
+Deux boutons de la page du plugin (section *Gestion*) agissent sur tous les adaptateurs en ligne. Les adaptateurs distants passent toujours en premier et l'adaptateur **local en dernier** : c'est lui qui relaie les ordres vers les autres, il doit rester joignable jusqu'au bout.
+
+- **Redémarrer le réseau** : redémarre tous les adaptateurs. Le réseau est coupé 1 à 2 minutes.
+- **Mot de passe du réseau** : applique un nouveau mot de passe à tous les adaptateurs (saisi deux fois). Le DPW de chaque adaptateur distant doit être renseigné sur sa fiche : s'il en manque un, **rien n'est modifié** et le plugin dit lesquels compléter. Un adaptateur hors ligne à ce moment-là garde l'ancien mot de passe : appairez-le ensuite avec le bouton Pair.
+
+Le résultat s'affiche dans le centre de messages de Jeedom, dans le log et au-dessus du tableau d'état. Dans un scénario, un bloc *Code* peut lancer `tplinkcpl::networkAction('reboot_all');`.
+
+## Surveillance automatique
+
+Quand des adaptateurs décrochent, le plugin peut redémarrer le réseau à votre place. À activer dans la configuration du plugin :
+
+| Réglage | Rôle | Défaut |
+|---|---|---|
+| Activer la surveillance automatique | Marche / arrêt | non |
+| Nombre d'adaptateurs hors ligne | Nombre minimal d'adaptateurs hors ligne en même temps pour agir | 1 |
+| Durée hors ligne avant d'agir | Temps de coupure toléré avant d'agir (minutes, 2 minimum) | 5 |
+| Action | Redémarrer l'adaptateur local (coordinateur), ou tout le réseau, le local en dernier | adaptateur local |
+| Délai entre deux actions | Temps laissé au réseau pour se reformer (minutes, 5 minimum) | 30 |
+| Nombre maximal d'actions par jour | Au-delà, plus d'action automatique jusqu'au lendemain, et vous êtes prévenu | 4 |
+| Durée de coupure de la prise | Pour la coupure d'alimentation, voir ci-dessous (secondes) | 15 |
+
+Sur la fiche de chaque adaptateur :
+
+- **Ne pas surveiller** : pour un adaptateur éteint volontairement (prise commandée, fontaine l'hiver…) ;
+- **Prise : couper / rallumer** : commandes d'une prise connectée (Zigbee, Z-Wave…) qui alimente l'adaptateur. Un adaptateur complètement décroché ne reçoit plus aucun ordre par le courant porteur : si le premier redémarrage n'a pas suffi, la surveillance coupe puis rallume sa prise à la tentative suivante. Préférez une prise simple, sans filtre, qui atténue peu le signal.
+
+Chaque action est écrite dans le log et dans le centre de messages, ainsi que le retour à la normale.
+
+## Firmwares
+
+Le tableau d'état affiche le firmware de chaque adaptateur, et une étiquette **plus ancien** quand un autre adaptateur du même modèle a une version plus récente : des firmwares différents sur un même réseau causent souvent des décrochages. L'icône <i>télécharger</i> ouvre la page TP-Link du modèle, où se trouvent les firmwares (choisissez la version matérielle inscrite sur l'étiquette, V1, V2…).
+
+La mise à jour elle-même se fait avec tpPLC (TL-PA8015P) ou depuis l'interface web (TL-WPA8631P). Le plugin ne flashe pas les firmwares : chaque adaptateur a son propre fichier de paramètres (MAC, clés), une erreur ou une coupure pendant l'écriture peut rendre l'adaptateur inutilisable, et TP-Link ne publie ni format ni outil pour l'automatiser. Les numéros de version TP-Link (« V3_190917 ») ne correspondent pas non plus à ceux que la puce annonce : la disponibilité d'une mise à jour ne peut pas être vérifiée de façon fiable.
+
+## Limiter les désynchronisations
+
+1. Branchez les appareils qui parasitent (pompe, moteur, chargeur, alimentation de LED) **dans la prise filtrée** du CPL, pas à côté.
+2. Branchez chaque CPL directement au mur, sans multiprise ni parasurtenseur.
+3. Évitez de traverser plusieurs disjoncteurs différentiels ou un tableau secondaire.
+4. Utilisez un mot de passe réseau personnel (pas `HomePlugAV`).
+5. Gardez le même firmware, le plus récent, sur les adaptateurs d'un même modèle.
+6. Désactivez le mode économie d'énergie dans tpPLC si un adaptateur sans appareil actif semble se mettre en veille.
+
+Le mode économie d'énergie ne peut pas encore être réglé depuis le plugin : son message n'est pas documenté. Une capture Wireshark de tpPLC (filtre `eth.type == 0x88e1`) pendant que vous l'activez puis le désactivez permettrait de l'ajouter.
+
 ## Dépannage
 
 - **Aucun adaptateur trouvé** : vérifiez l'interface choisie et que Jeedom est en Ethernet. Passez le log `tplinkcpld` en *debug* pour voir les trames émises et reçues.

@@ -162,6 +162,7 @@ class Daemon:
         self.devices = {}        # mac -> last known state
         self.known = {}          # mac -> {'id', 'name', 'host', 'dpw'} from Jeedom
         self.local_mac = None
+        self.step_delay = 1.0  # pause between adapters in network-wide operations
         self.scan_lock = threading.Lock()
         self.resolver = hosts.Resolver()
         self.last_sweep = 0
@@ -441,6 +442,77 @@ class Daemon:
 
         return False, 'Commande inconnue : %s' % cmd
 
+    # ------------------------------------------------------------------ #
+    # Network-wide operations: remote adapters first, the local one last #
+    # (it relays every message to the others: changed or rebooted first, #
+    # it would cut Jeedom off from the rest of the network)              #
+    # ------------------------------------------------------------------ #
+
+    def _network_members(self):
+        """(local MAC, [remote MACs]) of the adapters answering at the last scan"""
+        remotes = sorted(m for m, d in self.devices.items() if d.get('online') and m != self.local_mac)
+        return self.local_mac, remotes
+
+    def _name(self, mac):
+        return self.known.get(mac, {}).get('name', mac)
+
+    def run_network_command(self, cmd, value=None):
+        """Returns (ok, message)."""
+        local, remotes = self._network_members()
+        if not local:
+            return False, 'Adaptateur local inconnu : lancez un scan'
+
+        if cmd == 'reboot_all':
+            failed = []
+            for mac in remotes:
+                if not self.devices[mac].get('qca', True):
+                    failed.append('%s (puce non Qualcomm)' % self._name(mac))
+                    continue
+                ok, text = self.run_command(mac, 'reboot')
+                if not ok:
+                    failed.append(self._name(mac))
+                time.sleep(self.step_delay)
+            ok, _ = self.run_command(local, 'reboot')
+            if not ok:
+                failed.append('%s (local)' % self._name(local))
+            done = len(remotes) + 1 - len(failed)
+            text = 'Redémarrage du réseau : %d adaptateur(s) redémarré(s), le local en dernier' % done
+            if failed:
+                text += ' ; sans réponse : ' + ', '.join(failed)
+            return not failed, text
+
+        if cmd == 'set_nmk_all':
+            password = (value or '').strip()
+            if not password:
+                return False, 'Mot de passe réseau vide'
+            if len(password) > 64:
+                return False, 'Mot de passe réseau trop long (64 caractères maximum)'
+            # every remote needs its DPW: one left behind would be cut off from the others
+            missing = [self._name(m) for m in remotes if not self.known.get(m, {}).get('dpw')]
+            if missing:
+                return False, ('Changement annulé, aucun adaptateur modifié : mot de passe de l\'appareil (DPW) '
+                               'manquant pour ' + ', '.join(missing))
+            failed = []
+            for mac in remotes:
+                ok, _ = self.run_command(mac, 'set_nmk', password)
+                if not ok:  # one retry: the confirmation may have been lost on a weak link
+                    time.sleep(self.step_delay)
+                    ok, _ = self.run_command(mac, 'set_nmk', password)
+                if not ok:
+                    failed.append(self._name(mac))
+                time.sleep(self.step_delay)
+            ok, _ = self.run_command(local, 'set_nmk', password)
+            if not ok:
+                return False, ('Mot de passe changé sur %d adaptateur(s) distant(s), mais pas sur l\'adaptateur local : '
+                               'relancez l\'opération sur la fiche de %s' % (len(remotes) - len(failed), self._name(local)))
+            text = 'Mot de passe réseau changé sur %d adaptateur(s), le local en dernier' % (len(remotes) + 1 - len(failed))
+            if failed:
+                text += (' ; sans confirmation : ' + ', '.join(failed) +
+                         ' (s\'il n\'apparaît plus au prochain scan, appairez-le avec le bouton Pair)')
+            return not failed, text
+
+        return False, 'Commande réseau inconnue : %s' % cmd
+
     @staticmethod
     def _status(msg, label):
         if msg is None:
@@ -467,6 +539,16 @@ class Daemon:
                     del self.devices[mac]
         elif action == 'scan':
             self.wake.set()
+        elif action == 'network':
+            cmd = message.get('cmd', '')
+            try:
+                ok, text = self.run_network_command(cmd, message.get('value'))
+            except Exception as e:  # noqa: BLE001
+                LOG.exception('Commande réseau %s', cmd)
+                ok, text = False, '%s : %s' % (cmd, e)
+            (LOG.info if ok else LOG.warning)(text)
+            self.jeedom.send({'type': 'command_result', 'mac': '', 'cmd': cmd, 'ok': ok, 'message': text})
+            threading.Timer(90 if cmd == 'reboot_all' else 10, self.wake.set).start()
         elif action == 'command':
             mac, cmd = message.get('mac', ''), message.get('cmd', '')
             try:

@@ -6,7 +6,9 @@
 require_once dirname(__FILE__) . '/../../../core/php/core.inc.php';
 
 function tplinkcpl_install() {
-    $defaults = array('socketport' => 55131, 'pollInterval' => 60, 'interface' => 'auto', 'autoCreate' => 1, 'arpSweep' => 1);
+    $defaults = array('socketport' => 55131, 'pollInterval' => 60, 'interface' => 'auto', 'autoCreate' => 1, 'arpSweep' => 1,
+        'watchdogEnable' => 0, 'watchdogMinOffline' => 1, 'watchdogDelay' => 5, 'watchdogAction' => 'local',
+        'watchdogCooldown' => 30, 'watchdogMaxPerDay' => 4, 'watchdogPlugOffTime' => 15);
     foreach ($defaults as $key => $value) {
         if (config::byKey($key, 'tplinkcpl', '') === '') {
             config::save($key, $value, 'tplinkcpl');

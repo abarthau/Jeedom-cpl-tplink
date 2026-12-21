@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-21 — 1.4
+
+- **Opérations sur tout le réseau** : redémarrage de tous les adaptateurs et nouveau mot de passe réseau sur tous les adaptateurs, toujours le local en dernier. Le changement de mot de passe est refusé sans rien modifier s'il manque le DPW d'un adaptateur distant.
+- **Surveillance automatique** (désactivée par défaut) : nombre d'adaptateurs hors ligne, durée avant d'agir, action (adaptateur local ou tout le réseau), délai entre deux actions, maximum par jour ; adaptateurs exclus ; coupure de la prise connectée d'un adaptateur si le redémarrage n'a pas suffi.
+- **Firmwares** : étiquette « plus ancien » quand un adaptateur du même modèle a une version plus récente, lien vers la page de téléchargement TP-Link.
+- Documentation : limiter les désynchronisations, pourquoi le plugin ne flashe pas les firmwares.
+
 ## 2026-12-20 — 1.3
 
 Corrections après les premiers essais sur un vrai réseau de 5 CPL :

@@ -41,6 +41,11 @@ try {
         ajax::success();
     }
 
+    if (init('action') == 'networkAction') {
+        tplinkcpl::networkAction(init('command'), init('value', null));
+        ajax::success();
+    }
+
     throw new Exception(__('Aucune méthode correspondante à', __FILE__) . ' : ' . init('action'));
 } catch (Exception $e) {
     ajax::error(displayException($e), $e->getCode());

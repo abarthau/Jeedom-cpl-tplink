@@ -255,6 +255,36 @@ class DaemonTests(unittest.TestCase):
         self.assertFalse(self.d.run_command('aa:aa:aa:00:00:01', 'set_nmk', 'x')[0])  # no DPW
         self.assertFalse(self.d.run_command(REMOTE, 'bogus')[0])
 
+    def test_network_reboot_local_last(self):
+        self.d.step_delay = 0
+        self.d.scan()
+        self.d.channel.sent.clear()
+        ok, text = self.d.run_network_command('reboot_all')
+        resets = [hp.bytes_to_mac(f[0:6]) for f in self.d.channel.sent if hp.parse_frame(f)['mmtype'] == hp.VS_RS_DEV]
+        self.assertEqual(resets, [REMOTE, LOCAL])          # local last; non-Qualcomm station skipped
+        self.assertFalse(ok)
+        self.assertIn('non Qualcomm', text)
+
+    def test_network_password(self):
+        self.d.step_delay = 0
+        self.d.scan()
+        # the non-Qualcomm station has no DPW: nothing may be changed
+        self.d.channel.sent.clear()
+        ok, text = self.d.run_network_command('set_nmk_all', 'Nouveau2026')
+        self.assertFalse(ok)
+        self.assertIn('aucun adaptateur modifié', text)
+        self.assertEqual(self.d.channel.sent, [])
+        # with every DPW known: remotes through the local adapter, then the local one
+        for mac in (REMOTE, 'aa:aa:aa:00:00:01'):
+            self.d.known.setdefault(mac, {'mac': mac})['dpw'] = 'ABCD-EFGH-IJKL-MNOP'
+        self.d.channel.sent.clear()
+        ok, text = self.d.run_network_command('set_nmk_all', 'Nouveau2026')
+        keys = [f for f in self.d.channel.sent if hp.parse_frame(f)['mmtype'] == hp.VS_SET_KEY]
+        self.assertEqual([hp.bytes_to_mac(f[38:44]) for f in keys[:-1]].count(REMOTE), 1)
+        self.assertEqual(keys[-1][37], 0x0F)                # last frame: the local adapter itself
+        self.assertTrue(all(hp.bytes_to_mac(f[0:6]) == LOCAL for f in keys))
+        self.assertFalse(self.d.run_network_command('set_nmk_all', '')[0])
+
 
 if __name__ == '__main__':
     unittest.main()

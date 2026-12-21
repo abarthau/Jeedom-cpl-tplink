@@ -58,6 +58,51 @@ foreach (glob('/sys/class/net/*') as $path) {
         <input type="checkbox" class="configKey" data-l1key="arpSweep" checked/>
       </div>
     </div>
+    <legend><i class="fas fa-heartbeat"></i> {{Surveillance automatique}}</legend>
+    <div class="alert alert-info">
+      {{Quand des adaptateurs restent hors ligne, le plugin redémarre le réseau CPL à votre place. Si ça ne suffit pas et qu'une prise connectée alimente l'adaptateur (réglage sur sa fiche), il coupe puis rallume cette prise à la tentative suivante. Chaque action est écrite dans le log et dans le centre de messages. Un adaptateur éteint volontairement peut être exclu sur sa fiche (« Ne pas surveiller »).}}
+    </div>
+    <div class="form-group">
+      <label class="col-md-4 control-label">{{Activer la surveillance automatique}}</label>
+      <div class="col-md-2"><input type="checkbox" class="configKey" data-l1key="watchdogEnable"/></div>
+    </div>
+    <div class="form-group">
+      <label class="col-md-4 control-label">{{Nombre d'adaptateurs hors ligne}}
+        <sup><i class="fas fa-question-circle tooltips" title="{{Nombre minimal d'adaptateurs surveillés hors ligne en même temps pour agir. 1 = dès qu'un seul décroche.}}"></i></sup>
+      </label>
+      <div class="col-md-2"><input class="configKey form-control" data-l1key="watchdogMinOffline" placeholder="1"/></div>
+    </div>
+    <div class="form-group">
+      <label class="col-md-4 control-label">{{Durée hors ligne avant d'agir (min)}}
+        <sup><i class="fas fa-question-circle tooltips" title="{{Temps pendant lequel un adaptateur doit rester hors ligne avant le redémarrage (2 minutes minimum). Évite de réagir à une simple coupure passagère.}}"></i></sup>
+      </label>
+      <div class="col-md-2"><input class="configKey form-control" data-l1key="watchdogDelay" placeholder="5"/></div>
+    </div>
+    <div class="form-group">
+      <label class="col-md-4 control-label">{{Action}}</label>
+      <div class="col-md-4">
+        <select class="configKey form-control" data-l1key="watchdogAction">
+          <option value="local">{{Redémarrer l'adaptateur local (coordinateur)}}</option>
+          <option value="network">{{Redémarrer tout le réseau, le local en dernier}}</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="col-md-4 control-label">{{Délai entre deux actions (min)}}
+        <sup><i class="fas fa-question-circle tooltips" title="{{Temps laissé au réseau pour se reformer avant une nouvelle tentative (5 minutes minimum).}}"></i></sup>
+      </label>
+      <div class="col-md-2"><input class="configKey form-control" data-l1key="watchdogCooldown" placeholder="30"/></div>
+    </div>
+    <div class="form-group">
+      <label class="col-md-4 control-label">{{Nombre maximal d'actions par jour}}
+        <sup><i class="fas fa-question-circle tooltips" title="{{Au-delà, la surveillance s'arrête jusqu'au lendemain et vous prévient : un adaptateur réellement en panne ne fera pas redémarrer le réseau en boucle.}}"></i></sup>
+      </label>
+      <div class="col-md-2"><input class="configKey form-control" data-l1key="watchdogMaxPerDay" placeholder="4"/></div>
+    </div>
+    <div class="form-group">
+      <label class="col-md-4 control-label">{{Durée de coupure de la prise (s)}}</label>
+      <div class="col-md-2"><input class="configKey form-control" data-l1key="watchdogPlugOffTime" placeholder="15"/></div>
+    </div>
     <legend><i class="fas fa-cogs"></i> {{Démon}}</legend>
     <div class="form-group">
       <label class="col-md-4 control-label">{{Port interne du démon}}

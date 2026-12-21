@@ -28,6 +28,16 @@ function tplinkcpl_value($eqLogic, $logicalId) {
         <br>
         <span>{{Ajouter}}</span>
       </div>
+      <div class="cursor logoSecondary" id="bt_tplinkcplRebootAll">
+        <i class="fas fa-power-off"></i>
+        <br>
+        <span>{{Redémarrer le réseau}}</span>
+      </div>
+      <div class="cursor logoSecondary" id="bt_tplinkcplNmkAll">
+        <i class="fas fa-key"></i>
+        <br>
+        <span>{{Mot de passe du réseau}}</span>
+      </div>
       <div class="cursor eqLogicAction logoSecondary" data-action="gotoPluginConf">
         <i class="fas fa-wrench"></i>
         <br>
@@ -82,6 +92,11 @@ function tplinkcpl_value($eqLogic, $logicalId) {
 
         // Network overview
         echo '<legend><i class="fas fa-project-diagram"></i> {{État du réseau CPL}}</legend>';
+        $outdated = tplinkcpl::outdatedFirmwares();
+        $lastNetworkAction = config::byKey('lastNetworkAction', 'tplinkcpl', '');
+        if ($lastNetworkAction != '') {
+            echo '<div style="font-size:0.9em;margin:0 0 8px 5px;"><i class="fas fa-history"></i> {{Dernière action réseau :}} ' . htmlspecialchars($lastNetworkAction) . '</div>';
+        }
         echo '<div class="table-responsive"><table class="table table-condensed table-bordered">';
         echo '<thead><tr><th>{{Adaptateur}}</th><th>{{Modèle}}</th><th>{{MAC}}</th><th>{{État}}</th><th>{{Rôle}}</th><th>{{Débit moyen ↑ / ↓}}</th><th>{{Liens}}</th><th>{{Firmware}}</th><th>{{Vu le}}</th></tr></thead><tbody>';
         foreach ($eqLogics as $eqLogic) {
@@ -95,7 +110,15 @@ function tplinkcpl_value($eqLogic, $logicalId) {
             echo '<td>' . htmlspecialchars(tplinkcpl_value($eqLogic, 'role')) . '</td>';
             echo '<td style="white-space:nowrap;">' . ($online ? intval(tplinkcpl_value($eqLogic, 'rate_tx')) . ' / ' . intval(tplinkcpl_value($eqLogic, 'rate_rx')) . ' Mb/s' : '') . '</td>';
             echo '<td style="font-size:0.9em;">' . htmlspecialchars(tplinkcpl_value($eqLogic, 'links')) . '</td>';
-            echo '<td style="font-size:0.85em;">' . htmlspecialchars($eqLogic->getConfiguration('firmware')) . '</td>';
+            echo '<td style="font-size:0.85em;">' . htmlspecialchars($eqLogic->getConfiguration('firmware'));
+            if (isset($outdated[$eqLogic->getId()])) {
+                echo ' <span class="label label-warning" title="{{Un autre}} ' . htmlspecialchars($model) . ' {{du réseau a un firmware plus récent :}} ' . htmlspecialchars($outdated[$eqLogic->getId()]) . '">{{plus ancien}}</span>';
+            }
+            $url = tplinkcpl::downloadUrl($model);
+            if ($url != '') {
+                echo ' <a href="' . $url . '" target="_blank" rel="noopener" title="{{Firmwares sur le site TP-Link}}"><i class="fas fa-download"></i></a>';
+            }
+            echo '</td>';
             echo '<td style="font-size:0.85em;">' . htmlspecialchars(tplinkcpl_value($eqLogic, 'last_seen')) . '</td>';
             echo '</tr>';
         }
@@ -204,6 +227,34 @@ function tplinkcpl_value($eqLogic, $logicalId) {
                   <input type="password" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="dpw" autocomplete="new-password">
                 </div>
               </div>
+
+              <legend><i class="fas fa-heartbeat"></i> {{Surveillance automatique}}</legend>
+              <div class="form-group">
+                <label class="col-sm-4 control-label">{{Ne pas surveiller}}
+                  <sup><i class="fas fa-question-circle tooltips" title="{{Cochez pour un adaptateur éteint volontairement (prise commandée, saison…) : sa coupure ne déclenchera aucun redémarrage. Réglages généraux dans la configuration du plugin.}}"></i></sup>
+                </label>
+                <div class="col-sm-6"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="watchdogIgnore"></div>
+              </div>
+              <div class="form-group">
+                <label class="col-sm-4 control-label">{{Prise : couper}}
+                  <sup><i class="fas fa-question-circle tooltips" title="{{Facultatif. Commande « Off » d'une prise connectée (Zigbee, Z-Wave…) qui alimente ce CPL. Si un redémarrage par le réseau CPL n'a pas suffi, la surveillance coupe puis rallume cette prise.}}"></i></sup>
+                </label>
+                <div class="col-sm-6">
+                  <div class="input-group">
+                    <input type="text" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="plugOff" placeholder="{{Commande Off de la prise}}">
+                    <span class="input-group-btn"><a class="btn btn-default tplinkcplSelectCmd" data-target="plugOff" title="{{Choisir une commande}}"><i class="fas fa-list-alt"></i></a></span>
+                  </div>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="col-sm-4 control-label">{{Prise : rallumer}}</label>
+                <div class="col-sm-6">
+                  <div class="input-group">
+                    <input type="text" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="plugOn" placeholder="{{Commande On de la prise}}">
+                    <span class="input-group-btn"><a class="btn btn-default tplinkcplSelectCmd" data-target="plugOn" title="{{Choisir une commande}}"><i class="fas fa-list-alt"></i></a></span>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div class="col-lg-6">
@@ -220,7 +271,8 @@ function tplinkcpl_value($eqLogic, $logicalId) {
               </div>
               <div class="form-group">
                 <label class="col-sm-4 control-label">{{Firmware}}</label>
-                <div class="col-sm-6"><span class="eqLogicAttr label label-default" data-l1key="configuration" data-l2key="firmware" style="white-space:normal;"></span></div>
+                <div class="col-sm-6"><span class="eqLogicAttr label label-default" data-l1key="configuration" data-l2key="firmware" style="white-space:normal;"></span>
+                  <a id="a_tplinkcplDownload" target="_blank" rel="noopener" style="margin-left:5px;display:none;"><i class="fas fa-download"></i> {{Firmwares TP-Link}}</a></div>
               </div>
               <div class="form-group">
                 <label class="col-sm-4 control-label">{{Réseau (NID)}}</label>

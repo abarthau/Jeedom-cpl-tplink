@@ -69,6 +69,71 @@ $('#bt_tplinkcplNmk').off('click').on('click', function () {
   })
 })
 
+/* Whole network (plugin page) */
+function tplinkcplNetwork(command, value) {
+  tplinkcplAjax({ action: 'networkAction', command: command, value: value }, function () {
+    $.fn.showAlert({ message: '{{Opération lancée. Le résultat s\'affichera dans le centre de messages et dans le log.}}', level: 'success' })
+  })
+}
+
+$('#bt_tplinkcplRebootAll').off('click').on('click', function () {
+  bootbox.confirm('{{Redémarrer tous les adaptateurs CPL ? Les adaptateurs distants sont redémarrés d\'abord, l\'adaptateur local en dernier. Tout le réseau qui passe par les CPL sera coupé 1 à 2 minutes.}}', function (ok) {
+    if (ok) {
+      tplinkcplNetwork('reboot_all')
+    }
+  })
+})
+
+$('#bt_tplinkcplNmkAll').off('click').on('click', function () {
+  bootbox.prompt({
+    title: '{{Nouveau mot de passe pour tout le réseau CPL. Tous les adaptateurs en ligne sont modifiés, le local en dernier. Le mot de passe de l\'appareil (DPW) de chaque adaptateur distant doit être renseigné sur sa fiche. Un adaptateur hors ligne restera sur l\'ancien mot de passe : il faudra l\'appairer avec le bouton Pair.}}',
+    inputType: 'password',
+    callback: function (password) {
+      if (password === null) {
+        return
+      }
+      if (password.trim() === '') {
+        $.fn.showAlert({ message: '{{Mot de passe vide}}', level: 'warning' })
+        return
+      }
+      bootbox.prompt({
+        title: '{{Confirmez le nouveau mot de passe du réseau CPL}}',
+        inputType: 'password',
+        callback: function (again) {
+          if (again === null) {
+            return
+          }
+          if (again !== password) {
+            $.fn.showAlert({ message: '{{Les deux mots de passe sont différents : rien n\'a été modifié}}', level: 'danger' })
+            return
+          }
+          tplinkcplNetwork('set_nmk_all', password)
+        }
+      })
+    }
+  })
+})
+
+/* Plug commands for the watchdog (equipment page) */
+$('.tplinkcplSelectCmd').off('click').on('click', function () {
+  var target = $(this).data('target')
+  jeedom.cmd.getSelectModal({ cmd: { type: 'action' } }, function (result) {
+    $('.eqLogicAttr[data-l2key=' + target + ']').value(result.human)
+  })
+})
+
+/* Link to the TP-Link download page of the selected model */
+function tplinkcplUpdateDownload() {
+  var model = $('.eqLogicAttr[data-l2key=model]').value()
+  var link = $('#a_tplinkcplDownload')
+  if (model && model !== 'other') {
+    link.attr('href', 'https://www.tp-link.com/fr/support/download/' + model.toLowerCase() + '/').show()
+  } else {
+    link.hide()
+  }
+}
+$('.eqLogicAttr[data-l2key=model]').off('change.tplinkcpl').on('change.tplinkcpl', tplinkcplUpdateDownload)
+
 $('#bt_tplinkcplWeb').off('click').on('click', function () {
   var host = $('.eqLogicAttr[data-l2key=host]').value()
   if (host) {
@@ -107,6 +172,7 @@ function tplinkcplLoadClients() {
 /* Called by the core plugin template each time an equipment is displayed */
 function printEqLogic(_eqLogic) {
   tplinkcplLoadClients()
+  tplinkcplUpdateDownload()
 }
 
 $('#bt_tplinkcplClients').off('click').on('click', tplinkcplLoadClients)

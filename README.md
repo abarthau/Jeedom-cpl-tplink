@@ -54,6 +54,9 @@ Ce plugin met tout cela dans Jeedom : **une carte du réseau CPL**, l'état de c
 - 🔗 **Appairage** (bouton Pair virtuel) et sortie du réseau
 - 🔑 **Mot de passe du réseau CPL** modifiable depuis Jeedom
 - ♻️ **Réinitialisation usine** (avec confirmation)
+- 🌐 **Tout le réseau d'un clic** : redémarrage ou nouveau mot de passe sur tous les CPL, le local en dernier
+- 🩺 **Surveillance automatique** : redémarre le réseau quand des CPL décrochent, puis coupe leur prise connectée si besoin
+- 🧩 **Firmwares** : repère un CPL en retard sur les autres du même modèle, lien vers la page TP-Link
 - ⚙️ Démon Python **sans aucune dépendance** à installer
 
 <p align="center"><img src="docs/images/capture-fiche.png" alt="Fiche d'un adaptateur CPL : type détecté, actions, appareils connectés (données personnelles masquées)"><br>
@@ -142,6 +145,7 @@ Menu **Plugins → Monitoring → CPL TP-Link**, bouton **Scanner le réseau CPL
 
 ## Exemples d'utilisation
 
+- **Réseau qui décroche** : activez la *surveillance automatique* (configuration du plugin) ; ajoutez une prise connectée devant un CPL isolé pour qu'elle soit coupée et rallumée si le redémarrage ne suffit pas.
 - **Alerte quand un CPL tombe** : scénario déclenché quand la commande *Connecté* du CPL du bureau passe à 0 pendant 5 minutes, puis notification.
 - **Auto-réparation** : si le *Débit réception moyen* du CPL du bureau passe sous 50 Mb/s, lancer la commande **Redémarrer**.
 - **Redémarrage hebdomadaire** du CPL Wi-Fi, la nuit, par un scénario programmé.
@@ -213,6 +217,7 @@ docs/                 documentation et illustrations (publiées par GitHub Pages
 
 ```
 python3 -m unittest discover -s tests
+php tests/php/watchdog_test.php
 ```
 
 Les contributions sont les bienvenues, en particulier des captures réseau de tpPLC (Wireshark, filtre `eth.type == 0x88e1`) pour ajouter les LED et le mode économie d'énergie.
