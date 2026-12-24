@@ -172,6 +172,16 @@ class tplinkcpl extends eqLogic {
             if ($value == '' || strlen($value) > 64) {
                 throw new Exception(__('Le mot de passe réseau doit faire de 1 à 64 caractères', __FILE__));
             }
+            // an adapter offline now would keep the old password and be cut off from the others
+            $offline = array();
+            foreach (eqLogic::byType(__CLASS__, true) as $eqLogic) {
+                if (!self::isOnline($eqLogic) && $eqLogic->getConfiguration('watchdogIgnore', 0) != 1) {
+                    $offline[] = $eqLogic->getName();
+                }
+            }
+            if (count($offline) > 0) {
+                throw new Exception(__('Changement refusé, aucun adaptateur modifié. Ces adaptateurs sont hors ligne et resteraient sur l\'ancien mot de passe : ', __FILE__) . implode(', ', $offline) . __('. Rebranchez-les, ou cochez « Ne pas surveiller » sur leur fiche pour les laisser de côté.', __FILE__));
+            }
             // checked here too, for an immediate answer (the daemon checks again with its own view)
             $missing = array();
             foreach (eqLogic::byType(__CLASS__, true) as $eqLogic) {

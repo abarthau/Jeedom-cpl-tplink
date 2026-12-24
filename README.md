@@ -175,7 +175,7 @@ Les CPL ne connaissent que les adresses MAC. Le plugin retrouve l'IP dans la tab
 <details>
 <summary><b>Est-ce risqué de changer le mot de passe du réseau CPL ?</b></summary>
 
-Il faut respecter l'ordre : d'abord les CPL distants (avec le code « PWD » de leur étiquette), puis le CPL local en dernier. En cas d'erreur, le bouton Pair des adaptateurs permet toujours de les réassocier. La [documentation](https://abarthau.github.io/Jeedom-cpl-tplink/fr_FR/) détaille la marche à suivre.
+Le bouton **Mot de passe du réseau** s'occupe de l'ordre (CPL distants d'abord, local en dernier) et refuse de commencer si un CPL surveillé est hors ligne ou si un code « PWD » (étiquette) manque. Un CPL resté sur l'ancien mot de passe ne revient pas tout seul : il faut le réassocier avec le bouton Pair. Ce code « PWD » n'est ni le mot de passe de l'interface web ni la clé Wi-Fi d'un TL-WPA8631P. Détails dans la [documentation](https://abarthau.github.io/Jeedom-cpl-tplink/fr_FR/).
 </details>
 
 <details>

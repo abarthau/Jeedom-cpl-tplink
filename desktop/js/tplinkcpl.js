@@ -86,7 +86,7 @@ $('#bt_tplinkcplRebootAll').off('click').on('click', function () {
 
 $('#bt_tplinkcplNmkAll').off('click').on('click', function () {
   bootbox.prompt({
-    title: '{{Nouveau mot de passe pour tout le réseau CPL. Tous les adaptateurs en ligne sont modifiés, le local en dernier. Le mot de passe de l\'appareil (DPW) de chaque adaptateur distant doit être renseigné sur sa fiche. Un adaptateur hors ligne restera sur l\'ancien mot de passe : il faudra l\'appairer avec le bouton Pair.}}',
+    title: '{{Nouveau mot de passe pour tout le réseau CPL. Tous les adaptateurs sont modifiés, le local en dernier. Le mot de passe de l\'appareil (DPW) de chaque adaptateur distant doit être renseigné sur sa fiche. Le changement est refusé si un adaptateur surveillé est hors ligne. Un adaptateur « Ne pas surveiller » ou désactivé, s\'il est hors ligne, gardera l\'ancien mot de passe : il faudra l\'appairer avec le bouton Pair.}}',
     inputType: 'password',
     callback: function (password) {
       if (password === null) {

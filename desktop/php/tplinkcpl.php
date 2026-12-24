@@ -231,7 +231,7 @@ function tplinkcpl_value($eqLogic, $logicalId) {
               <legend><i class="fas fa-heartbeat"></i> {{Surveillance automatique}}</legend>
               <div class="form-group">
                 <label class="col-sm-4 control-label">{{Ne pas surveiller}}
-                  <sup><i class="fas fa-question-circle tooltips" title="{{Cochez pour un adaptateur éteint volontairement (prise commandée, saison…) : sa coupure ne déclenchera aucun redémarrage. Réglages généraux dans la configuration du plugin.}}"></i></sup>
+                  <sup><i class="fas fa-question-circle tooltips" title="{{Cochez pour un adaptateur éteint volontairement (prise commandée, saison…) : sa coupure ne déclenchera aucun redémarrage et ne bloquera pas le changement de mot de passe de tout le réseau. Réglages généraux dans la configuration du plugin.}}"></i></sup>
                 </label>
                 <div class="col-sm-6"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="watchdogIgnore"></div>
               </div>

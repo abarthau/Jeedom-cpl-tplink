@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-24 — 1.4.1
+
+- Le changement du mot de passe de tout le réseau est refusé, sans rien modifier, tant qu'un adaptateur surveillé est hors ligne.
+- Documentation : différence entre mot de passe du réseau, DPW, interface web et clé Wi-Fi ; récupérer un adaptateur resté sur l'ancien mot de passe.
+
 ## 2026-12-21 — 1.4
 
 - **Opérations sur tout le réseau** : redémarrage de tous les adaptateurs et nouveau mot de passe réseau sur tous les adaptateurs, toujours le local en dernier. Le changement de mot de passe est refusé sans rien modifier s'il manque le DPW d'un adaptateur distant.

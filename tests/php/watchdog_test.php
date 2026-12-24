@@ -141,6 +141,16 @@ reset_all(array());
 $fontaine->conf = array();
 try {
     tplinkcpl::networkAction('set_nmk_all', 'Nouveau');
+    check(false, 'CPL hors ligne : changement refusé');
+} catch (Exception $e) {
+    check(strpos($e->getMessage(), 'Fontaine') !== false && strpos($e->getMessage(), 'Grenier') === false && count($sent) == 0, 'CPL hors ligne : changement refusé (Fontaine)');
+}
+tplinkcpl::networkAction('reboot_all');
+check(count($sent) == 1, 'redémarrage du réseau permis malgré un CPL hors ligne');
+$sent = array();
+$fontaine->conf = array('watchdogIgnore' => 1); // left aside on purpose: no longer blocks
+try {
+    tplinkcpl::networkAction('set_nmk_all', 'Nouveau');
     check(false, 'DPW manquant refusé');
 } catch (Exception $e) {
     check(strpos($e->getMessage(), 'Grenier') !== false && strpos($e->getMessage(), 'Meuble') === false && count($sent) == 0, 'DPW manquant refusé (Grenier ; le local n\'en a pas besoin)');

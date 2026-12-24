@@ -108,9 +108,36 @@ Le champ « Modèle » est rempli automatiquement tant qu'il est sur « Autre »
 2. Sur la fiche d'un adaptateur déjà dans le réseau, cliquez sur **Appairer**.
 3. Dans les 2 minutes, appuyez sur le bouton Pair du nouvel adaptateur.
 
+## Comprendre les mots de passe
+
+| | Mot de passe du réseau CPL | Mot de passe de l'appareil (DPW) |
+|---|---|---|
+| Rôle | former le réseau : les adaptateurs ne communiquent qu'avec ceux qui ont le même | autoriser le changement du mot de passe réseau d'un adaptateur **à distance** |
+| Combien | un seul, commun à tous les adaptateurs | un par adaptateur, tous différents |
+| Valeur | celle que vous choisissez, ou une valeur aléatoire après un appairage par le bouton Pair | code « PWD » de l'étiquette, de la forme `ABCD-EFGH-IJKL-MNOP` |
+| Modifiable | oui | non, le plugin ne le change jamais |
+
+Pour modifier un adaptateur distant, l'adaptateur local chiffre le nouveau mot de passe réseau avec une clé calculée à partir du DPW du destinataire : il faut donc avoir lu l'étiquette de l'appareil. Le DPW ne passe pas en clair sur le courant porteur, et Jeedom le stocke chiffré. L'adaptateur local n'en a pas besoin : Jeedom lui parle directement par Ethernet.
+
+**Ne pas confondre**, sur un TL-WPA8631P, le DPW avec :
+
+- le mot de passe de l'**interface web**, qui ouvre la page d'administration de l'adaptateur ;
+- la **clé Wi-Fi**, utilisée par les téléphones et les ordinateurs.
+
+Ni l'un ni l'autre ne sert au plugin.
+
+### Si un adaptateur est hors ligne pendant le changement
+
+Il garde l'ancien mot de passe et **ne se resynchronise pas tout seul** quand il revient. Pour le récupérer :
+
+1. cliquez sur **Appairer** sur la fiche d'un adaptateur du réseau, puis appuyez dans les 2 minutes sur le bouton Pair de l'adaptateur isolé ;
+2. si ça ne suffit pas, réinitialisez-le aux paramètres d'usine (bouton de l'appareil), puis appairez-le.
+
+C'est pourquoi le changement sur tout le réseau est refusé tant qu'un adaptateur surveillé est hors ligne.
+
 ## Changer le mot de passe du réseau CPL
 
-Le mot de passe réseau (clé NMK) isole votre réseau CPL de celui des voisins. Les adaptateurs ne communiquent qu'avec ceux qui ont la même clé. **L'ordre compte** :
+Le mot de passe réseau (clé NMK) isole votre réseau CPL de celui des voisins. **L'ordre compte** :
 
 1. Pour chaque adaptateur **distant**, saisissez son DPW (étiquette), sauvegardez, puis cliquez sur **Changer le mot de passe réseau**.
 2. Terminez par l'adaptateur **local**. Aucun DPW n'est nécessaire pour lui.
@@ -124,7 +151,7 @@ Le plus simple est de changer **tout le réseau d'un coup** (section suivante).
 Deux boutons de la page du plugin (section *Gestion*) agissent sur tous les adaptateurs en ligne. Les adaptateurs distants passent toujours en premier et l'adaptateur **local en dernier** : c'est lui qui relaie les ordres vers les autres, il doit rester joignable jusqu'au bout.
 
 - **Redémarrer le réseau** : redémarre tous les adaptateurs. Le réseau est coupé 1 à 2 minutes.
-- **Mot de passe du réseau** : applique un nouveau mot de passe à tous les adaptateurs (saisi deux fois). Le DPW de chaque adaptateur distant doit être renseigné sur sa fiche : s'il en manque un, **rien n'est modifié** et le plugin dit lesquels compléter. Un adaptateur hors ligne à ce moment-là garde l'ancien mot de passe : appairez-le ensuite avec le bouton Pair.
+- **Mot de passe du réseau** : applique un nouveau mot de passe à tous les adaptateurs (saisi deux fois). Le DPW de chaque adaptateur distant doit être renseigné sur sa fiche : s'il en manque un, **rien n'est modifié** et le plugin dit lesquels compléter. Le changement est aussi refusé si un adaptateur est **hors ligne**, car il resterait sur l'ancien mot de passe. Pour en laisser un de côté volontairement, cochez **Ne pas surveiller** sur sa fiche (ou désactivez l'équipement) ; il faudra l'appairer à son retour.
 
 Le résultat s'affiche dans le centre de messages de Jeedom, dans le log et au-dessus du tableau d'état. Dans un scénario, un bloc *Code* peut lancer `tplinkcpl::networkAction('reboot_all');`.
 
@@ -144,7 +171,7 @@ Quand des adaptateurs décrochent, le plugin peut redémarrer le réseau à votr
 
 Sur la fiche de chaque adaptateur :
 
-- **Ne pas surveiller** : pour un adaptateur éteint volontairement (prise commandée, fontaine l'hiver…) ;
+- **Ne pas surveiller** : pour un adaptateur éteint volontairement (prise commandée, fontaine l'hiver…). Hors ligne, il ne bloque pas non plus le changement de mot de passe de tout le réseau ;
 - **Prise : couper / rallumer** : commandes d'une prise connectée (Zigbee, Z-Wave…) qui alimente l'adaptateur. Un adaptateur complètement décroché ne reçoit plus aucun ordre par le courant porteur : si le premier redémarrage n'a pas suffi, la surveillance coupe puis rallume sa prise à la tentative suivante. Préférez une prise simple, sans filtre, qui atténue peu le signal.
 
 Chaque action est écrite dans le log et dans le centre de messages, ainsi que le retour à la normale.
