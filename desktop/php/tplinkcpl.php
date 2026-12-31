@@ -125,7 +125,14 @@ function tplinkcpl_value($eqLogic, $logicalId) {
             $model = $eqLogic->getConfiguration('model', 'other');
             echo '<tr>';
             echo '<td><a href="index.php?v=d&m=tplinkcpl&p=tplinkcpl&id=' . $eqLogic->getId() . '">' . htmlspecialchars($eqLogic->getName()) . '</a></td>';
-            echo '<td style="white-space:nowrap;">' . htmlspecialchars($model == 'other' ? $eqLogic->getConfiguration('detectedType') : $model) . '</td>';
+            echo '<td style="white-space:nowrap;">' . htmlspecialchars($model == 'other' ? $eqLogic->getConfiguration('detectedType') : $model);
+            $hw = $eqLogic->getConfiguration('hwVersion');
+            if ($hw != '') {
+                echo ' <span class="label label-default">V' . htmlspecialchars($hw) . '</span>';
+            } elseif ($model != 'other') {
+                echo ' <a class="label label-info" href="index.php?v=d&m=tplinkcpl&p=tplinkcpl&id=' . $eqLogic->getId() . '" title="{{Version matérielle inconnue : renseignez celle de l\'étiquette sur la fiche. Sans elle, le firmware n\'est pas comparé.}}">{{V ? à renseigner}}</a>';
+            }
+            echo '</td>';
             echo '<td><code>' . strtoupper($eqLogic->getLogicalId()) . '</code></td>';
             echo '<td><span class="label ' . ($online ? 'label-success' : 'label-danger') . '">' . ($online ? '{{en ligne}}' : '{{hors ligne}}') . '</span></td>';
             echo '<td>' . htmlspecialchars(tplinkcpl_value($eqLogic, 'role')) . '</td>';
@@ -133,11 +140,11 @@ function tplinkcpl_value($eqLogic, $logicalId) {
             echo '<td style="font-size:0.9em;">' . htmlspecialchars(tplinkcpl_value($eqLogic, 'links')) . '</td>';
             echo '<td style="font-size:0.85em;">' . htmlspecialchars($eqLogic->getConfiguration('firmware'));
             if (isset($outdated[$eqLogic->getId()])) {
-                echo ' <span class="label label-warning" title="{{Un autre}} ' . htmlspecialchars($model) . ' {{du réseau a un firmware plus récent :}} ' . htmlspecialchars($outdated[$eqLogic->getId()]) . '">{{plus ancien}}</span>';
+                echo ' <span class="label label-warning" title="{{Un autre}} ' . htmlspecialchars($model . ' V' . $hw) . ' {{du réseau a un firmware plus récent :}} ' . htmlspecialchars($outdated[$eqLogic->getId()]) . '">{{plus ancien}}</span>';
             }
-            $url = tplinkcpl::downloadUrl($model);
+            $url = tplinkcpl::downloadUrl($model, $hw);
             if ($url != '') {
-                echo ' <a href="' . $url . '" target="_blank" rel="noopener" title="{{Firmwares sur le site TP-Link}}"><i class="fas fa-download"></i></a>';
+                echo ' <a href="' . $url . '" target="_blank" rel="noopener" title="' . ($hw != '' ? '{{Firmwares TP-Link pour la version matérielle}} V' . htmlspecialchars($hw) : '{{Firmwares TP-Link : attention, choisissez la version matérielle de votre étiquette, la page en affiche une autre par défaut}}') . '"><i class="fas fa-download"></i></a>';
             }
             echo '</td>';
             echo '<td style="font-size:0.85em;">' . htmlspecialchars(tplinkcpl_value($eqLogic, 'last_seen')) . '</td>';
@@ -241,6 +248,14 @@ function tplinkcpl_value($eqLogic, $logicalId) {
                         echo '<option value="' . $id . '">' . $label . '</option>';
                     } ?>
                   </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="col-sm-4 control-label">{{Version matérielle}}
+                  <sup><i class="fas fa-question-circle tooltips" title="{{« Ver » sur l'étiquette de l'adaptateur, par exemple 4.0 ou 4.40. Remplie automatiquement si l'interface web de l'adaptateur l'indique. Un firmware n'est valable que pour une version matérielle : la comparaison des firmwares et le lien de téléchargement en dépendent.}}"></i></sup>
+                </label>
+                <div class="col-sm-6">
+                  <input type="text" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="hwVersion" placeholder="{{ex. 4.0 (étiquette)}}">
                 </div>
               </div>
               <div class="form-group">

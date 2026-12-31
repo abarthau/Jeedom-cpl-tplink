@@ -105,6 +105,9 @@ class FrameTests(unittest.TestCase):
         self.assertEqual(hp.model_from_text('modelName = "TLWPA8631P"'), 'TL-WPA8631P')
         self.assertEqual(hp.model_from_text('AV1000 Gigabit TL-PA8015P KIT'), 'TL-PA8015PKIT')
         self.assertEqual(hp.model_from_text('Archer C6'), '')
+        self.assertEqual(hp.hw_version_from_text('"hardwareVersion": "TL-WPA8631P v4.0 00000000"'), '4.0')
+        self.assertEqual(hp.hw_version_from_text('<b>TL-WPA8631P(EU) V4.40</b>'), '4.40')
+        self.assertEqual(hp.hw_version_from_text('<title>TL-WPA8631P</title><script src="a.js?v=1.2.3">'), '')
         self.assertTrue(hp.macs_close(REMOTE, REMOTE_OWN))
         self.assertFalse(hp.macs_close(REMOTE, PC))
 

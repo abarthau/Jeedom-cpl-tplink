@@ -129,7 +129,6 @@ function tplinkcplPreview() {
   }
   tplinkcplAjax({ action: 'topology' }, function (topology) {
     var skin = $('.eqLogicAttr[data-l2key=skin]').value()
-    tplinkcplMap.applySkin(preview, skin)
     tplinkcplMap.render(preview, topology, { compact: true, skin: skin, emptyText: '{{Aucun scan pour le moment}}' })
   })
 }
@@ -163,12 +162,16 @@ function tplinkcplUpdateDownload() {
   var model = $('.eqLogicAttr[data-l2key=model]').value()
   var link = $('#a_tplinkcplDownload')
   if (model && model !== 'other') {
-    link.attr('href', 'https://www.tp-link.com/fr/support/download/' + model.toLowerCase() + '/').show()
+    // same rule as tplinkcpl::downloadUrl(): 4.0 -> v4, 4.4 or 4.40 -> v4.40
+    var hw = String($('.eqLogicAttr[data-l2key=hwVersion]').value() || '').match(/(\d{1,2})(?:\.(\d{1,2}))?/)
+    var minor = hw && hw[2] ? hw[2].replace(/0+$/, '') : ''
+    var part = hw ? 'v' + hw[1] + (minor ? '.' + (minor + '0').slice(0, 2) : '') + '/' : ''
+    link.attr('href', 'https://www.tp-link.com/fr/support/download/' + model.toLowerCase() + '/' + part).show()
   } else {
     link.hide()
   }
 }
-$('.eqLogicAttr[data-l2key=model]').off('change.tplinkcpl').on('change.tplinkcpl', tplinkcplUpdateDownload)
+$('.eqLogicAttr[data-l2key=model],.eqLogicAttr[data-l2key=hwVersion]').off('change.tplinkcpl').on('change.tplinkcpl', tplinkcplUpdateDownload)
 
 $('#bt_tplinkcplWeb').off('click').on('click', function () {
   var host = $('.eqLogicAttr[data-l2key=host]').value()

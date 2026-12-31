@@ -91,12 +91,28 @@ function check($cond, $label) {
 /* ---- firmware comparison ---- */
 check(tplinkcpl::firmwareVersion('MAC-QCA7500-2.10.0.32-01-20200101-CS') == array(2, 10, 0, 32), 'version extraite');
 check(tplinkcpl::firmwareVersion('inconnu') === null, 'pas de version');
-$a = adapter(1, 'A', true, 0, false, array('model' => 'TL-PA8015P', 'firmware' => 'MAC-QCA7500-2.8.0.30-01-CS'));
-$b = adapter(2, 'B', true, 0, false, array('model' => 'TL-PA8015P', 'firmware' => 'MAC-QCA7500-2.10.0.32-01-CS'));
+$a = adapter(1, 'A', true, 0, false, array('model' => 'TL-PA8015P', 'hwVersion' => '4.0', 'firmware' => 'MAC-QCA7500-2.8.0.30-01-CS'));
+$b = adapter(2, 'B', true, 0, false, array('model' => 'TL-PA8015P', 'hwVersion' => '4', 'firmware' => 'MAC-QCA7500-2.10.0.32-01-CS'));
 $c = adapter(3, 'C', true, 0, false, array('model' => 'TL-WPA8631P', 'firmware' => 'MAC-QCA7500-2.1.0.0-01-CS'));
 eqLogic::$list = array($a, $b, $c);
 $out = tplinkcpl::outdatedFirmwares();
 check(array_keys($out) == array(1) && $out[1] == 'MAC-QCA7500-2.10.0.32-01-CS', 'A signalé plus ancien que B (2.8 < 2.10), C seul de son modèle');
+$b->conf['hwVersion'] = '4.40';
+check(tplinkcpl::outdatedFirmwares() == array(), 'V4.0 et V4.40 : pas de comparaison');
+$a->conf['hwVersion'] = '4.4';
+check(array_keys(tplinkcpl::outdatedFirmwares()) == array(1), '4.4 et 4.40 : même version matérielle');
+$a->conf['hwVersion'] = '';
+check(tplinkcpl::outdatedFirmwares() == array(), 'version matérielle inconnue : pas de comparaison');
+$dl = 'https://www.tp-link.com/fr/support/download/tl-wpa8631p/';
+check(tplinkcpl::downloadUrl('TL-WPA8631P', '4.0') == $dl . 'v4/' && tplinkcpl::downloadUrl('TL-WPA8631P', '4.4') == $dl . 'v4.40/' && tplinkcpl::downloadUrl('TL-WPA8631P', '10.0') == $dl . 'v10/', 'lien vers la bonne version matérielle');
+foreach (array('Ver: 4.0' => '4.0', 'V4' => '4.0', '4.40(EU)' => '4.40', '' => '') as $typed => $kept) {
+    $a->conf['hwVersion'] = $typed;
+    $a->conf['mac'] = '00:00:00:00:00:01';
+    $a->preSave();
+    check($a->conf['hwVersion'] === $kept, "version matérielle « $typed » → « $kept »");
+}
+$a->conf['hwVersion'] = 'abc';
+try { $a->preSave(); check(false, 'version matérielle illisible refusée'); } catch (Exception $e) { check(true, 'version matérielle illisible refusée'); }
 check(tplinkcpl::downloadUrl('TL-WPA8631P') == 'https://www.tp-link.com/fr/support/download/tl-wpa8631p/', 'lien de téléchargement');
 check(tplinkcpl::downloadUrl('other') == '', 'pas de lien pour « autre »');
 

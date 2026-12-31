@@ -166,6 +166,7 @@ class Daemon:
         self.scan_lock = threading.Lock()
         self.resolver = hosts.Resolver()
         self.last_sweep = 0
+        self.web_hw = {}         # ip -> hardware version read on its web page, when it states it
         self.web_models = {}     # ip -> (monotonic time, model read on its web page)
         self.last_dns_reset = time.monotonic()
         self.wake = threading.Event()
@@ -307,7 +308,9 @@ class Daemon:
         try:
             req = urllib.request.Request('http://%s/' % ip, headers={'User-Agent': 'Mozilla/5.0'})
             with urllib.request.urlopen(req, timeout=3) as r:
-                model = hp.model_from_text(r.read(262144).decode('utf-8', 'replace'))
+                page = r.read(262144).decode('utf-8', 'replace')
+                model = hp.model_from_text(page)
+                self.web_hw[ip] = hp.hw_version_from_text(page)
         except Exception as e:  # noqa: BLE001
             LOG.debug('Interface web de %s illisible : %s', ip, e)
         self.web_models[ip] = (time.monotonic(), model)
@@ -368,6 +371,8 @@ class Daemon:
                         model = self.web_model(ip)
                         if model:
                             found[adapter]['model'] = model
+                        if self.web_hw.get(ip):
+                            found[adapter]['hw'] = self.web_hw[ip]
                 clients.append(client)
             clients.sort(key=lambda c: (c['ip'] == '', tuple(int(x) for x in c['ip'].split('.')) if c['ip'] else (), c['mac']))
             found[adapter]['clients'] = clients

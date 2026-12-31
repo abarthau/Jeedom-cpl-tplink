@@ -214,6 +214,21 @@ def model_from_text(text):
     return model
 
 
+HW_PATTERNS = (
+    re.compile(r'hardware[ _-]?ver(?:sion)?["\'\s:=>]{1,6}[^"\'<>]{0,30}?\bv?(\d{1,2}\.\d{1,2})\b', re.I),
+    re.compile(r'\bTL-?W?PA\d{4}[A-Z]{0,3}(?: ?KIT)?(?:\([A-Z]+\))?[ _]v(?:er)?[ .]?(\d{1,2}\.\d{1,2})\b', re.I),
+)
+
+
+def hw_version_from_text(text):
+    """Hardware version ("4.0") when the text states it, else ''."""
+    for pattern in HW_PATTERNS:
+        m = pattern.search(text or '')
+        if m:
+            return m.group(1)
+    return ''
+
+
 def macs_close(a, b, spread=4):
     """True when two MACs share their OUI and differ by a few units: the PLC chip
     and the Ethernet/Wi-Fi side of the same adapter get consecutive addresses."""

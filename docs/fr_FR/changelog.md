@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-31 — 1.7
+
+- **Version matérielle** (4.0, 4.40…) sur la fiche de chaque adaptateur : lue sur son interface web si elle y figure, sinon à recopier de l'étiquette.
+- **Firmwares** : la comparaison ne se fait plus qu'entre adaptateurs du même modèle **et** de la même version matérielle, et le lien TP-Link ouvre la page de cette version. Auparavant, un V4.0 pouvait être renvoyé vers un firmware V4.40, incompatible.
+- **Widget** : plus aucune couleur de fond, celui de Jeedom reste visible. Les apparences ne changent que les couleurs des liaisons et des cadres.
+
 ## 2026-12-31 — 1.6
 
 - **Apparences du widget** : automatique (thème de Jeedom), clair, foncé, bleu nuit, pastel, contraste élevé (adapté au daltonisme), avec aperçu sur la fiche « Maillage CPL ».

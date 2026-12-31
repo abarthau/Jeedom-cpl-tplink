@@ -13,24 +13,26 @@ var tplinkcplMap = (function () {
   var COMPACT = { w: 620, boxW: 150, boxH: 54, name: 18 }
   var W, BOX_W, BOX_H
 
-  /* Looks. good/mid/low: rates; background and text empty: those of the page (Jeedom theme) */
-  var BASE = { background: '', text: '', good: '#27ae60', mid: '#f39c12', low: '#e74c3c', off: '#95a5a6', online: '#27ae60', local: '#2980b9' }
+  /* Looks (colours only: the background and the names are always those of the page).
+     good/mid/low: rates */
+  var BASE = { dot: '#2ecc71', good: '#27ae60', mid: '#f39c12', low: '#e74c3c', off: '#95a5a6', online: '#27ae60', local: '#2980b9' }
   var SKINS = {
     auto: BASE,
-    light: { background: '#ffffff', text: '#24313d', good: '#1e8449', mid: '#b05f00', low: '#c0392b', off: '#7b8a8b', online: '#1e8449', local: '#1f6fa8' },
-    dark: { background: '#1e2329', text: '#e6e9ed', good: '#2ecc71', mid: '#f5b041', low: '#ff6f61', off: '#8a949e', online: '#2ecc71', local: '#5dade2' },
-    night: { background: '#0b1f3a', text: '#dbe9ff', good: '#4fd1a5', mid: '#ffc766', low: '#ff8a80', off: '#7f93b2', online: '#5b8def', local: '#7fd4ff' },
-    pastel: { background: '#fbf6ee', text: '#4a4238', good: '#3f7f62', mid: '#a8681f', low: '#b5524a', off: '#9a9186', online: '#7fae96', local: '#7b93c4' },
-    // blue / yellow / vermilion: told apart by colour-blind people (Okabe-Ito)
-    contrast: { background: '#000000', text: '#ffffff', good: '#56b4e9', mid: '#f0e442', low: '#ff7f2a', off: '#b0b0b0', online: '#ffffff', local: '#56b4e9' }
+    light: { good: '#1e8449', mid: '#b05f00', low: '#c0392b', off: '#7b8a8b', online: '#1e8449', local: '#1f6fa8' },
+    dark: { good: '#2ecc71', mid: '#f5b041', low: '#ff6f61', off: '#8a949e', online: '#2ecc71', local: '#5dade2' },
+    night: { good: '#4fd1a5', mid: '#ffc766', low: '#ff8a80', off: '#7f93b2', online: '#5b8def', local: '#7fd4ff' },
+    pastel: { good: '#3f7f62', mid: '#a8681f', low: '#b5524a', off: '#9a9186', online: '#7fae96', local: '#7b93c4' },
+    // blue / yellow / vermilion: told apart by colour-blind people (after Okabe-Ito)
+    contrast: { good: '#56b4e9', mid: '#f0e442', low: '#ff7f2a', off: '#b0b0b0', online: '#ffffff', local: '#56b4e9' },
+    contrastLight: { good: '#005a9c', mid: '#8a6d00', low: '#c43c00', off: '#6b6b6b', online: '#000000', local: '#005a9c' }
   }
   var colors = BASE
+  var maskCount = 0
 
-  /** Background and text colour of the element holding a map */
-  function applySkin(node, skin) {
-    var s = SKINS[skin] || BASE
-    node.style.backgroundColor = s.background
-    node.style.color = s.text
+  /** Dark text on the page: light theme */
+  function onLightTheme(node) {
+    var c = (window.getComputedStyle(node).color.match(/[\d.]+/g) || [0, 0, 0]).map(Number)
+    return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] < 128
   }
 
   function el(name, attrs, parent) {
@@ -146,7 +148,7 @@ var tplinkcplMap = (function () {
 
   /** Greedy placement: each rate slides along its own arrow (starting near the sender)
    *  and away from it until it touches neither an adapter nor an already placed rate. */
-  function placeLabels(svg, labels, boxes, background) {
+  function placeLabels(svg, labels, boxes, mask) {
     var placed = []
     var steps = [0.3, 0.42, 0.2, 0.55, 0.66, 0.12, 0.75]
     labels.forEach(function (l) {
@@ -174,26 +176,18 @@ var tplinkcplMap = (function () {
       placed.push(best)
       var g = el('g', { class: 'tplinkcplRate' }, svg)
       el('title', {}, g).textContent = l.title
-      el('rect', { x: best.x, y: best.y, width: best.w, height: best.h, rx: 4, fill: background, opacity: 0.85 }, g)
+      // hole in the lines under the text: readable on any background
+      el('rect', { x: best.x, y: best.y, width: best.w, height: best.h, rx: 4, fill: '#000' }, mask)
       text(g, best.x + best.w / 2, best.y + 13, l.text, { fill: l.color, 'font-size': 12.5, 'font-weight': 'bold' })
     })
   }
 
-  /** First non-transparent background behind the map, so rate labels mask the lines under them */
-  function backgroundOf(node) {
-    while (node && node.nodeType === 1) {
-      var bg = window.getComputedStyle(node).backgroundColor
-      if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg
-      node = node.parentNode
-    }
-    return '#ffffff'
-  }
-
-  /** options: emptyText, onClick(node), background, skin, compact (dashboard widget: fills the container) */
+  /** options: emptyText, onClick(node), skin, compact (dashboard widget: fills the container) */
   function render(container, topology, options) {
     options = options || {}
     var size = options.compact ? COMPACT : FULL
-    colors = SKINS[options.skin] || BASE
+    var skin = options.skin === 'contrast' && onLightTheme(container) ? 'contrastLight' : options.skin
+    colors = SKINS[skin] || BASE
     W = size.w
     BOX_W = size.boxW
     BOX_H = size.boxH
@@ -227,6 +221,10 @@ var tplinkcplMap = (function () {
     var rates = directionalRates(topology.links || [])
 
     // links: one pair of arrows per pair of adapters that know each other
+    var maskId = 'tplinkcplMask' + (++maskCount)
+    var mask = el('mask', { id: maskId, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: W, height: height }, defs)
+    el('rect', { x: 0, y: 0, width: W, height: height, fill: '#fff' }, mask)
+    var lines = el('g', { mask: 'url(#' + maskId + ')' }, svg)
     var done = {}
     var labels = []
     Object.keys(rates).forEach(function (key) {
@@ -240,8 +238,8 @@ var tplinkcplMap = (function () {
       var baKey = macs[1] + '>' + macs[0]
       var ba = baKey in rates ? rates[baKey] : null
       var stale = !a.online || !b.online
-      labels.push(drawArrow(svg, a, b, ab, 7, a.name, b.name, stale))
-      labels.push(drawArrow(svg, b, a, ba, 7, b.name, a.name, stale))
+      labels.push(drawArrow(lines, a, b, ab, 7, a.name, b.name, stale))
+      labels.push(drawArrow(lines, b, a, ba, 7, b.name, a.name, stale))
     })
 
     // adapters
@@ -257,7 +255,7 @@ var tplinkcplMap = (function () {
         fill: stroke, 'fill-opacity': n.online && n.local ? 0.15 : 0.1,
         stroke: stroke, 'stroke-width': n.local ? 3 : 2, 'stroke-dasharray': n.online ? '' : '6 4'
       }, g)
-      el('circle', { cx: 12, cy: 12, r: 5, fill: n.online ? (colors === BASE ? '#2ecc71' : colors.good) : colors.low }, g)
+      el('circle', { cx: 12, cy: 12, r: 5, fill: n.online ? (colors.dot || colors.good) : colors.low }, g)
       var name = n.name.length > size.name ? n.name.substr(0, size.name - 1) + '…' : n.name
       text(g, BOX_W / 2 + (options.compact ? 7 : 4), options.compact ? 20 : 27, name, { 'font-size': options.compact ? 13 : 13.5, 'font-weight': 'bold', fill: 'currentColor' })
       var details = []
@@ -286,17 +284,15 @@ var tplinkcplMap = (function () {
     var boxes = placed.map(function (n) {
       return { x: n.x - BOX_W / 2 - 4, y: n.y - BOX_H / 2 - 4, w: BOX_W + 8, h: BOX_H + 8 }
     })
-    placeLabels(svg, labels, boxes, options.background || backgroundOf(container))
+    placeLabels(svg, labels, boxes, mask)
   }
 
   /** Dashboard widget: the topology comes base64-encoded with the widget HTML (see core/template) */
   function renderWidget(container, timeNode, clickable) {
     var topology = JSON.parse(window.atob(container.getAttribute('data-topology')))
-    var skin = container.getAttribute('data-skin')
-    applySkin(container.parentNode, skin)
     render(container, topology, {
       compact: true,
-      skin: skin,
+      skin: container.getAttribute('data-skin'),
       emptyText: '{{Aucun scan pour le moment}}',
       onClick: !clickable ? null : function (node) {
         window.location.href = 'index.php?v=d&m=tplinkcpl&p=tplinkcpl&id=' + node.id
@@ -309,5 +305,5 @@ var tplinkcplMap = (function () {
     }
   }
 
-  return { render: render, applySkin: applySkin, renderWidget: renderWidget, directionalRates: directionalRates }
+  return { render: render, renderWidget: renderWidget, directionalRates: directionalRates }
 })()

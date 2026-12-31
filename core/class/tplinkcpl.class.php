@@ -20,10 +20,10 @@ class tplinkcpl extends eqLogic {
     /** Looks of the network map widget (colours in desktop/js/tplinkcplMap.js) */
     const SKINS = array(
         'auto' => 'Automatique (thème de Jeedom)',
-        'light' => 'Clair',
-        'dark' => 'Foncé',
-        'night' => 'Bleu nuit',
-        'pastel' => 'Pastel',
+        'light' => 'Clair (pour un thème clair)',
+        'dark' => 'Foncé (pour un thème sombre)',
+        'night' => 'Bleu nuit (pour un thème sombre)',
+        'pastel' => 'Pastel (pour un thème clair)',
         'contrast' => 'Contraste élevé (adapté au daltonisme)',
     );
 
@@ -470,7 +470,20 @@ class tplinkcpl extends eqLogic {
     }
 
     /**
-     * Compares the firmwares of adapters of the same model.
+     * Hardware version of the label ("Ver: 4.0", "v4.40(EU)") → "4", "4.4": TP-Link writes the
+     * same version 4 or 4.0, 4.4 or 4.40. Empty when there is none.
+     */
+    public static function hwVersion($text) {
+        if (!preg_match('/(\d{1,2})(?:\.(\d{1,2}))?/', (string) $text, $m)) {
+            return '';
+        }
+        $minor = isset($m[2]) ? rtrim($m[2], '0') : '';
+        return intval($m[1]) . ($minor != '' ? '.' . $minor : '');
+    }
+
+    /**
+     * Compares the firmwares of adapters of the same model and hardware version (a firmware
+     * for V4.40 doesn't fit a V4). An adapter without hardware version is not compared.
      * Returns [eqLogic id => newest firmware of that model] for the adapters that are behind.
      */
     public static function outdatedFirmwares() {
@@ -478,10 +491,11 @@ class tplinkcpl extends eqLogic {
         foreach (self::adapters() as $eqLogic) {
             $model = $eqLogic->getConfiguration('model', 'other');
             $version = self::firmwareVersion($eqLogic->getConfiguration('firmware'));
-            if ($model == 'other' || $version === null) {
+            $hw = self::hwVersion($eqLogic->getConfiguration('hwVersion'));
+            if ($model == 'other' || $version === null || $hw == '') {
                 continue;
             }
-            $byModel[$model][] = array($eqLogic, $version);
+            $byModel[$model . ' ' . $hw][] = array($eqLogic, $version);
         }
         $outdated = array();
         foreach ($byModel as $list) {
@@ -511,12 +525,21 @@ class tplinkcpl extends eqLogic {
         return 0;
     }
 
-    /** TP-Link download page of a model (firmwares and tpPLC) */
-    public static function downloadUrl($model) {
+    /** "4.0" → "v4/", "4.4" or "4.40" → "v4.40/" (names used on the TP-Link site) */
+    private static function hwUrlPart($hwVersion) {
+        $parts = explode('.', self::hwVersion($hwVersion));
+        if ($parts[0] === '') {
+            return '';
+        }
+        return 'v' . $parts[0] . (isset($parts[1]) ? '.' . str_pad($parts[1], 2, '0') : '') . '/';
+    }
+
+    /** TP-Link download page of a model; without hardware version the site shows the newest one */
+    public static function downloadUrl($model, $hwVersion = '') {
         if (!isset(self::MODELS[$model]) || $model == 'other') {
             return '';
         }
-        return 'https://www.tp-link.com/fr/support/download/' . strtolower($model) . '/';
+        return 'https://www.tp-link.com/fr/support/download/' . strtolower($model) . '/' . self::hwUrlPart($hwVersion);
     }
 
     /* ------------------------------------------------------------------ */
@@ -796,6 +819,11 @@ class tplinkcpl extends eqLogic {
             log::add(__CLASS__, 'info', $this->getHumanName() . ' : modèle détecté ' . $model);
             $changed = true;
         }
+        // Hardware version read on the web interface: never overrides the one typed by the user
+        if (!empty($device['hw']) && trim($this->getConfiguration('hwVersion')) == '') {
+            $this->setConfiguration('hwVersion', $device['hw']);
+            $changed = true;
+        }
         // An adapter with its own IP (TL-WPA8631P): fill the IP field once
         if (!empty($device['own_ip']) && trim($this->getConfiguration('host')) == '') {
             $this->setConfiguration('host', $device['own_ip']);
@@ -873,6 +901,14 @@ class tplinkcpl extends eqLogic {
             throw new Exception(__('Adresse IP ou nom d\'hôte invalide', __FILE__));
         }
         $this->setConfiguration('host', $host);
+        $hw = trim($this->getConfiguration('hwVersion'));
+        if ($hw != '') {
+            if (!preg_match('/^(?:ver(?:sion)?|v)?[\s.:]*(\d{1,2}(?:\.\d{1,2})?)\s*(?:\([A-Z]+\))?$/i', $hw, $m)) {
+                throw new Exception(__('Version matérielle invalide : recopiez celle de l\'étiquette, par exemple 4.0', __FILE__));
+            }
+            $hw = strpos($m[1], '.') === false ? $m[1] . '.0' : $m[1];
+        }
+        $this->setConfiguration('hwVersion', $hw);
     }
 
     public function postSave() {

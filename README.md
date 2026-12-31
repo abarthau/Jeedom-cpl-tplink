@@ -59,7 +59,7 @@ Ce plugin met tout cela dans Jeedom : **une carte du réseau CPL**, l'état de c
 - 🌐 **Tout le réseau d'un clic** : redémarrage ou nouveau mot de passe sur tous les CPL, le local en dernier
 - 🩺 **Surveillance automatique** : redémarre le coordinateur (ou tout le réseau) quand des CPL décrochent, puis coupe leur prise connectée si besoin
 - 👑 **Coordinateur suivi** : alerte si le réseau se coupe en deux ou si le rôle change trop souvent
-- 🧩 **Firmwares** : repère un CPL en retard sur les autres du même modèle, lien vers la page TP-Link
+- 🧩 **Firmwares** : repère un CPL en retard sur les autres du même modèle et de la même version matérielle, lien vers la bonne page TP-Link
 - ⚙️ Démon Python **sans aucune dépendance** à installer
 
 <p align="center"><img src="docs/images/capture-fiche.png" alt="Fiche d'un adaptateur CPL : type détecté, actions, appareils connectés (données personnelles masquées)"><br>

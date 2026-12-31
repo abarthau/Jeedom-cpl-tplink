@@ -41,7 +41,8 @@ Le bouton **Scanner le réseau CPL** de la page du plugin crée un équipement p
 | Champ | Utilité |
 |---|---|
 | Adresse MAC | identifiant de l'adaptateur (rempli par le scan) |
-| Modèle | indicatif |
+| Modèle | sert à comparer les firmwares et au lien de téléchargement |
+| Version matérielle | « Ver » de l'étiquette, par exemple 4.0 ou 4.40 ; voir [Firmwares](#firmwares) |
 | Adresse IP | facultatif, pour le TL-WPA8631P : surveille la joignabilité IP et ouvre son interface web |
 | Mot de passe de l'appareil (DPW) | code « PWD » de l'étiquette ; il ne sert qu'à changer à distance le mot de passe réseau de cet adaptateur ; il est stocké chiffré |
 
@@ -81,7 +82,7 @@ Le bouton **Carte sur le dashboard** (section *Gestion*) crée un équipement «
 
 - Elle se redessine après chaque scan ; l'heure du dernier scan est affichée en dessous.
 - Sa taille se règle en mode édition du dashboard.
-- Son **apparence** se choisit sur la fiche de l'équipement « Maillage CPL », avec un aperçu : automatique (suit le thème de Jeedom), clair, foncé, bleu nuit, pastel ou contraste élevé (couleurs distinguables en cas de daltonisme). Sauvegardez, puis rechargez le dashboard.
+- Son **apparence** se choisit sur la fiche de l'équipement « Maillage CPL », avec un aperçu : automatique, clair ou pastel (pour un thème clair), foncé ou bleu nuit (pour un thème sombre), ou contraste élevé (couleurs distinguables en cas de daltonisme, sur les deux thèmes). Seules les couleurs des liaisons et des cadres changent : le widget n'a pas de fond, celui de Jeedom reste visible. Sauvegardez, puis rechargez le dashboard.
 - Le bouton de rafraîchissement lance un scan immédiat ; pour un administrateur, un clic sur un adaptateur ouvre sa fiche.
 - Pour la retirer, supprimez l'équipement « Maillage CPL ».
 
@@ -215,7 +216,9 @@ Le plus souvent, la partie coupée du réseau n'est plus joignable du tout depui
 
 ## Firmwares
 
-Le tableau d'état affiche le firmware de chaque adaptateur, et une étiquette **plus ancien** quand un autre adaptateur du même modèle a une version plus récente : des firmwares différents sur un même réseau causent souvent des décrochages. L'icône <i>télécharger</i> ouvre la page TP-Link du modèle, où se trouvent les firmwares (choisissez la version matérielle inscrite sur l'étiquette, V1, V2…).
+Le tableau d'état affiche le firmware de chaque adaptateur, et une étiquette **plus ancien** quand un autre adaptateur du même modèle **et de la même version matérielle** a une version plus récente : des firmwares différents sur un même réseau causent souvent des décrochages. L'icône <i>télécharger</i> ouvre la page TP-Link de cette version matérielle.
+
+**Renseignez la version matérielle** sur chaque fiche. Un firmware n'est prévu que pour une seule : celui d'un TL-WPA8631P V4.40 ne convient pas à un V4.0. Elle est inscrite sur l'étiquette (« Ver: 4.0 »). Le plugin la remplit lui-même si l'interface web de l'adaptateur l'indique, mais un CPL simple comme le TL-PA8015P n'en a pas. Tant qu'elle manque, le tableau affiche **V ? à renseigner**, le firmware n'est pas comparé, et la page TP-Link s'ouvre sur la version matérielle que TP-Link a choisie par défaut : vérifiez-la avant tout téléchargement.
 
 La mise à jour elle-même se fait avec tpPLC (TL-PA8015P) ou depuis l'interface web (TL-WPA8631P). Le plugin ne flashe pas les firmwares : chaque adaptateur a son propre fichier de paramètres (MAC, clés), une erreur ou une coupure pendant l'écriture peut rendre l'adaptateur inutilisable, et TP-Link ne publie ni format ni outil pour l'automatiser. Les numéros de version TP-Link (« V3_190917 ») ne correspondent pas non plus à ceux que la puce annonce : la disponibilité d'une mise à jour ne peut pas être vérifiée de façon fiable.
 
@@ -225,7 +228,7 @@ La mise à jour elle-même se fait avec tpPLC (TL-PA8015P) ou depuis l'interface
 2. Branchez chaque CPL directement au mur, sans multiprise ni parasurtenseur.
 3. Évitez de traverser plusieurs disjoncteurs différentiels ou un tableau secondaire.
 4. Utilisez un mot de passe réseau personnel (pas `HomePlugAV`).
-5. Gardez le même firmware, le plus récent, sur les adaptateurs d'un même modèle.
+5. Gardez le même firmware, le plus récent, sur les adaptateurs d'un même modèle et d'une même version matérielle.
 6. Désactivez le mode économie d'énergie dans tpPLC si un adaptateur sans appareil actif semble se mettre en veille.
 
 Le mode économie d'énergie ne peut pas encore être réglé depuis le plugin : son message n'est pas documenté. Une capture Wireshark de tpPLC (filtre `eth.type == 0x88e1`) pendant que vous l'activez puis le désactivez permettrait de l'ajouter.
