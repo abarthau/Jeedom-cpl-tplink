@@ -17,6 +17,18 @@ class tplinkcpl extends eqLogic {
         'other' => 'Autre adaptateur HomePlug AV',
     );
 
+    /** Logical id of the « network map » equipment, the only one that is not an adapter */
+    const MESH_ID = 'mesh';
+
+    /** Every adapter equipment (without the network map equipment) */
+    public static function adapters($onlyEnable = false) {
+        return array_values(array_filter(eqLogic::byType(__CLASS__, $onlyEnable), function ($e) { return !$e->isMesh(); }));
+    }
+
+    public function isMesh() {
+        return $this->getLogicalId() == self::MESH_ID;
+    }
+
     /* ------------------------------------------------------------------ */
     /* Paths                                                              */
     /* ------------------------------------------------------------------ */
@@ -126,7 +138,7 @@ class tplinkcpl extends eqLogic {
     /** Pushes the list of adapters (MAC, name, IP, device password) to the daemon. */
     public static function syncDaemon() {
         $devices = array();
-        foreach (eqLogic::byType(__CLASS__) as $eqLogic) {
+        foreach (self::adapters() as $eqLogic) {
             $mac = $eqLogic->getLogicalId();
             if ($mac == '') {
                 continue;
@@ -174,7 +186,7 @@ class tplinkcpl extends eqLogic {
             }
             // an adapter offline now would keep the old password and be cut off from the others
             $offline = array();
-            foreach (eqLogic::byType(__CLASS__, true) as $eqLogic) {
+            foreach (self::adapters(true) as $eqLogic) {
                 if (!self::isOnline($eqLogic) && $eqLogic->getConfiguration('watchdogIgnore', 0) != 1) {
                     $offline[] = $eqLogic->getName();
                 }
@@ -184,7 +196,7 @@ class tplinkcpl extends eqLogic {
             }
             // checked here too, for an immediate answer (the daemon checks again with its own view)
             $missing = array();
-            foreach (eqLogic::byType(__CLASS__, true) as $eqLogic) {
+            foreach (self::adapters(true) as $eqLogic) {
                 if (self::isOnline($eqLogic) && !self::isLocal($eqLogic) && trim($eqLogic->getConfiguration('dpw')) == '') {
                     $missing[] = $eqLogic->getName();
                 }
@@ -195,6 +207,7 @@ class tplinkcpl extends eqLogic {
         }
         log::add(__CLASS__, 'info', 'Action réseau : ' . $action);
         self::sendToDaemon(array('action' => 'network', 'cmd' => $action, 'value' => $value));
+        self::noteReboot();
     }
 
     private static function isOnline($eqLogic) {
@@ -205,6 +218,95 @@ class tplinkcpl extends eqLogic {
     private static function isLocal($eqLogic) {
         $cmd = $eqLogic->getCmd('info', 'local');
         return is_object($cmd) && $cmd->execCmd() == 1;
+    }
+
+    /** Adapter that currently coordinates the network; null when none, or when several claim the role */
+    public static function coordinator() {
+        $found = array();
+        foreach (self::adapters(true) as $eqLogic) {
+            $cmd = $eqLogic->getCmd('info', 'role'); // "CCo" or "CCo · local"; kept as is when offline
+            if (self::isOnline($eqLogic) && is_object($cmd) && strpos((string) $cmd->execCmd(), 'CCo') === 0) {
+                $found[] = $eqLogic;
+            }
+        }
+        return count($found) == 1 ? $found[0] : null;
+    }
+
+    /** A reboot asked by Jeedom makes the adapters elect a coordinator again: not a sign of instability */
+    private static function noteReboot() {
+        cache::set('tplinkcpl::lastReboot', time(), 0);
+    }
+
+    /**
+     * Follows the coordinator role from one scan to the next. Warns when two adapters
+     * keep the role for 5 minutes, and when it moved 3 times or more in 24 hours.
+     */
+    public static function checkRoles($devices, $now) {
+        if (config::byKey('roleAlert', __CLASS__, 1) != 1) {
+            return;
+        }
+        $state = json_decode(cache::byKey('tplinkcpl::roles')->getValue(''), true);
+        if (!is_array($state)) {
+            $state = array('cco' => '', 'splitSince' => 0, 'splitSaid' => false, 'changes' => array(), 'unstableSaid' => 0);
+        }
+        $names = array();
+        foreach (self::adapters() as $eqLogic) {
+            $names[$eqLogic->getLogicalId()] = $eqLogic->getName();
+        }
+        $label = function ($mac) use ($names) { return isset($names[$mac]) ? $names[$mac] : strtoupper($mac); };
+        $ccos = array(); // mac => network id
+        foreach ($devices as $device) {
+            // "missed": did not answer this scan, its role is the previous one
+            if (!empty($device['online']) && empty($device['missed']) && isset($device['role']) && $device['role'] == 'CCo') {
+                $ccos[self::normalizeMac($device['mac'])] = isset($device['nid']) ? $device['nid'] : '';
+            }
+        }
+
+        if (count($ccos) == 1) {
+            $cco = key($ccos);
+            if ($state['cco'] != '' && $state['cco'] != $cco) {
+                log::add(__CLASS__, 'info', 'Coordinateur du réseau CPL : ' . $label($state['cco']) . ' → ' . $label($cco));
+                if ($now - intval(cache::byKey('tplinkcpl::lastReboot')->getValue(0)) >= 600) {
+                    $state['changes'][] = $now;
+                }
+            }
+            $state['cco'] = $cco;
+        }
+        $state['changes'] = array_values(array_filter($state['changes'], function ($t) use ($now) { return $now - $t < 86400; }));
+        if (count($state['changes']) >= 3 && $now - $state['unstableSaid'] >= 86400) {
+            $state['unstableSaid'] = $now;
+            self::warn('Le coordinateur du réseau CPL a changé ' . count($state['changes']) . ' fois en 24 h (actuel : ' . $label($state['cco']) . ') : le réseau se coupe et se reforme, sans doute à cause de liaisons faibles ou parasitées');
+        }
+
+        if (count($ccos) >= 2) {
+            if ($state['splitSince'] == 0) {
+                $state['splitSince'] = $now;
+            }
+            if (!$state['splitSaid'] && $now - $state['splitSince'] >= 300) {
+                $state['splitSaid'] = true;
+                $nids = array_unique(array_values($ccos));
+                if (in_array('', $nids)) {
+                    $advice = 'comparez leur « Réseau (NID) » sur leur fiche';
+                } elseif (count($nids) > 1) {
+                    $advice = 'ils n\'ont pas le même identifiant de réseau (NID), donc sans doute pas le même mot de passe : réappairez celui qui est à part';
+                } else {
+                    $advice = 'ils ont le même identifiant de réseau (NID) mais s\'entendent sans doute trop mal : améliorez la liaison (prise murale, autre circuit, appareils parasites)';
+                }
+                self::warn('Réseau CPL coupé en deux, plusieurs coordinateurs : ' . implode(', ', array_map($label, array_keys($ccos))) . '. ' . ucfirst($advice));
+            }
+        } else {
+            $state['splitSince'] = 0;
+            if (count($ccos) == 1 && $state['splitSaid']) {
+                $state['splitSaid'] = false;
+                message::add(__CLASS__, 'Réseau CPL : de nouveau un seul coordinateur, ' . $label($state['cco']));
+            }
+        }
+        cache::set('tplinkcpl::roles', json_encode($state), 0);
+    }
+
+    private static function warn($text) {
+        log::add(__CLASS__, 'warning', $text);
+        message::add(__CLASS__, $text);
     }
 
     /* ------------------------------------------------------------------ */
@@ -229,7 +331,7 @@ class tplinkcpl extends eqLogic {
     /** Monitored adapters offline for at least the configured delay */
     private static function watchdogOffline($now, $delay) {
         $offline = array();
-        foreach (eqLogic::byType(__CLASS__, true) as $eqLogic) {
+        foreach (self::adapters(true) as $eqLogic) {
             if ($eqLogic->getConfiguration('watchdogIgnore', 0) == 1) {
                 continue;
             }
@@ -254,7 +356,7 @@ class tplinkcpl extends eqLogic {
         $minOffline = max(1, intval(config::byKey('watchdogMinOffline', __CLASS__, 1)));
         $cooldown = 60 * max(5, intval(config::byKey('watchdogCooldown', __CLASS__, 30)));
         $maxPerDay = max(1, intval(config::byKey('watchdogMaxPerDay', __CLASS__, 4)));
-        $mode = config::byKey('watchdogAction', __CLASS__, 'local');
+        $mode = config::byKey('watchdogAction', __CLASS__, 'cco');
 
         $state = json_decode(cache::byKey('tplinkcpl::watchdog')->getValue(''), true);
         if (!is_array($state)) {
@@ -303,17 +405,11 @@ class tplinkcpl extends eqLogic {
                 }
             };
         } else {
-            $local = null;
-            if ($mode != 'network') {
-                foreach (eqLogic::byType(__CLASS__, true) as $eqLogic) {
-                    if (self::isLocal($eqLogic)) {
-                        $local = $eqLogic;
-                    }
-                }
-            }
-            if (is_object($local)) {
-                $done = 'redémarrage de l\'adaptateur local ' . $local->getName();
-                $run = function () use ($local) { $local->deviceAction('reboot'); };
+            // no single coordinator to reboot (none seen, or a split network): the whole network
+            $coordinator = $mode == 'network' ? null : self::coordinator();
+            if (is_object($coordinator)) {
+                $done = 'redémarrage du coordinateur ' . $coordinator->getName();
+                $run = function () use ($coordinator) { $coordinator->deviceAction('reboot'); };
             } else {
                 $done = 'redémarrage de tout le réseau CPL, l\'adaptateur local en dernier';
                 $run = function () { self::networkAction('reboot_all'); };
@@ -342,6 +438,7 @@ class tplinkcpl extends eqLogic {
         if (!is_object($off) || !is_object($on)) {
             throw new Exception($this->getHumanName() . ' : ' . __('commandes de la prise introuvables', __FILE__));
         }
+        self::noteReboot();
         $off->execCmd();
         sleep(max(5, intval(config::byKey('watchdogPlugOffTime', __CLASS__, 15))));
         $on->execCmd();
@@ -365,7 +462,7 @@ class tplinkcpl extends eqLogic {
      */
     public static function outdatedFirmwares() {
         $byModel = array();
-        foreach (eqLogic::byType(__CLASS__) as $eqLogic) {
+        foreach (self::adapters() as $eqLogic) {
             $model = $eqLogic->getConfiguration('model', 'other');
             $version = self::firmwareVersion($eqLogic->getConfiguration('firmware'));
             if ($model == 'other' || $version === null) {
@@ -448,7 +545,7 @@ class tplinkcpl extends eqLogic {
 
     private static function updateState($message) {
         $names = array();
-        foreach (eqLogic::byType(__CLASS__) as $eqLogic) {
+        foreach (self::adapters() as $eqLogic) {
             $names[$eqLogic->getLogicalId()] = $eqLogic->getName();
         }
         $created = false;
@@ -481,6 +578,55 @@ class tplinkcpl extends eqLogic {
             self::syncDaemonIfRunning();
         }
         self::saveTopology($message['devices']);
+        self::checkRoles($message['devices'], time());
+        $mesh = self::mesh();
+        if (is_object($mesh) && $mesh->getIsEnable() && $mesh->getIsVisible()) {
+            $mesh->refreshWidget(); // open dashboards redraw the map
+        }
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Network map widget                                                 */
+    /* ------------------------------------------------------------------ */
+
+    /** The « network map » equipment, or null */
+    public static function mesh() {
+        $eqLogic = eqLogic::byLogicalId(self::MESH_ID, __CLASS__);
+        return is_object($eqLogic) ? $eqLogic : null;
+    }
+
+    public static function createMesh() {
+        $eqLogic = self::mesh();
+        if (is_object($eqLogic)) {
+            return $eqLogic;
+        }
+        $eqLogic = new tplinkcpl();
+        $eqLogic->setEqType_name(__CLASS__);
+        $eqLogic->setLogicalId(self::MESH_ID);
+        $eqLogic->setName(__('Maillage CPL', __FILE__));
+        $eqLogic->setIsEnable(1);
+        $eqLogic->setIsVisible(1);
+        $eqLogic->setDisplay('width', '600px');
+        $eqLogic->setDisplay('height', '460px');
+        $eqLogic->save();
+        return $eqLogic;
+    }
+
+    public function toHtml($_version = 'dashboard') {
+        if (!$this->isMesh()) {
+            return parent::toHtml($_version);
+        }
+        $replace = $this->preToHtml($_version);
+        if (!is_array($replace)) {
+            return $replace;
+        }
+        $js = 'plugins/tplinkcpl/desktop/js/tplinkcplMap.js';
+        $replace['#mapJs#'] = 'core/php/getResource.php?file=' . $js . '&md5=' . md5_file(__DIR__ . '/../../desktop/js/tplinkcplMap.js');
+        // base64: the names of adapters and devices can't break out of the HTML attribute
+        $replace['#topology#'] = base64_encode(json_encode(self::getTopology()));
+        $replace['#clickable#'] = isConnect('admin') ? '1' : '0'; // the equipment pages are for administrators
+        $alias = jeedom::versionAlias($_version);
+        return $this->postToHtml($_version, template_replace($replace, getTemplate('core', $alias, 'mesh', __CLASS__)));
     }
 
     /** Keeps the last scan as nodes + links for the network map of the plugin page. */
@@ -504,7 +650,7 @@ class tplinkcpl extends eqLogic {
             }
         }
         $nodes = array();
-        foreach (eqLogic::byType(__CLASS__) as $eqLogic) {
+        foreach (self::adapters() as $eqLogic) {
             $mac = $eqLogic->getLogicalId();
             $device = isset($seen[$mac]) ? $seen[$mac] : array();
             unset($seen[$mac]);
@@ -537,7 +683,7 @@ class tplinkcpl extends eqLogic {
         }
         // names may have changed since the last scan
         $names = array();
-        foreach (eqLogic::byType(__CLASS__) as $eqLogic) {
+        foreach (self::adapters() as $eqLogic) {
             $names[$eqLogic->getLogicalId()] = $eqLogic;
         }
         foreach ($topology['nodes'] as &$node) {
@@ -690,6 +836,9 @@ class tplinkcpl extends eqLogic {
     /* ------------------------------------------------------------------ */
 
     public function preSave() {
+        if ($this->isMesh()) {
+            return; // no MAC nor address
+        }
         $mac = self::normalizeMac($this->getConfiguration('mac', $this->getLogicalId()));
         if ($mac == '') {
             throw new Exception(__('Adresse MAC de l\'adaptateur invalide (format AA:BB:CC:DD:EE:FF)', __FILE__));
@@ -717,6 +866,9 @@ class tplinkcpl extends eqLogic {
     }
 
     private function commandDefinitions() {
+        if ($this->isMesh()) {
+            return array(array('refresh', 'Rafraîchir', 'action', 'other'));
+        }
         return array(
             // Information
             array('online', 'Connecté', 'info', 'binary', array('generic' => 'PRESENCE')),
@@ -784,6 +936,13 @@ class tplinkcpl extends eqLogic {
         if (!in_array($action, $allowed)) {
             throw new Exception(__('Action inconnue : ', __FILE__) . $action);
         }
+        if ($this->isMesh()) {
+            if ($action != 'refresh') {
+                throw new Exception(__('Action inconnue : ', __FILE__) . $action);
+            }
+            self::sendToDaemon(array('action' => 'scan'));
+            return;
+        }
         log::add(__CLASS__, 'info', $this->getHumanName() . ' : ' . $action);
         self::sendToDaemon(array(
             'action' => 'command',
@@ -791,6 +950,9 @@ class tplinkcpl extends eqLogic {
             'cmd' => $action,
             'value' => $value,
         ));
+        if (!in_array($action, array('refresh', 'set_nmk'))) {
+            self::noteReboot();
+        }
     }
 }
 

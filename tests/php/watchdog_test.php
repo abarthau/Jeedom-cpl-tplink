@@ -36,15 +36,34 @@ class eqLogic {
     }
     function getId() { return $this->id; }
     function getName() { return $this->name; }
-    function getLogicalId() { return 'mac' . $this->id; }
+    public $logicalId = null; public $display = array(); public $saved = 0; public $refreshed = 0; public $visible = 1;
+    static function byLogicalId($id, $t) { foreach (self::$list as $e) { if ($e->getLogicalId() == $id) return $e; } return null; }
+    function getLogicalId() { return $this->logicalId === null ? sprintf('00:00:00:00:00:%02x', $this->id) : $this->logicalId; }
+    function setLogicalId($v) { $this->logicalId = $v; }
+    function setEqType_name($v) {} function setName($v) { $this->name = $v; }
+    function setIsEnable($v) { $this->enable = $v; } function getIsEnable() { return $this->enable; }
+    function setIsVisible($v) { $this->visible = $v; } function getIsVisible() { return $this->visible; }
+    function setDisplay($k, $v) { $this->display[$k] = $v; }
+    function save() { $this->preSave(); $this->saved++; if (!$this->id) { $this->id = 99; self::$list[] = $this; } }
+    function setConfiguration($k, $v) { $this->conf[$k] = $v; }
+    function refreshWidget() { $this->refreshed++; }
+    function checkAndUpdateCmd($k, $v) { $this->cmds[$k] = new cmd($v, date('Y-m-d H:i:s')); }
+    function preToHtml($v) { return array('#id#' => $this->id, '#uid#' => 'uid1', '#name_display#' => $this->name, '#refresh_id#' => '5', '#width#' => '600px', '#height#' => '460px'); }
+    function postToHtml($v, $html) { return $html; }
+    function toHtml($v = 'dashboard') { return 'standard'; }
     function getHumanName() { return '[' . $this->name . ']'; }
     function getConfiguration($k, $d = '') { return isset($this->conf[$k]) ? $this->conf[$k] : $d; }
     function getCmd($type, $id) { return isset($this->cmds[$id]) ? $this->cmds[$id] : null; }
 }
+class jeedom { static function versionAlias($v) { return $v; } }
+function isConnect($r = '') { return true; }
+function getTemplate($f, $v, $n, $p) { return file_get_contents(__DIR__ . "/../../core/template/$v/$n.html"); }
+function template_replace($a, $s) { return str_replace(array_keys($a), array_values($a), $s); }
 /* the class file requires the Jeedom core: point it to an empty file */
 $core = sys_get_temp_dir() . '/tplinkcpl_core_stub.php';
 file_put_contents($core, '<?php');
 $src = file_get_contents(__DIR__ . '/../../core/class/tplinkcpl.class.php');
+$src = str_replace('md5_file(__DIR__', 'strval(__DIR__', $src); // runs from the temp folder
 $src = str_replace("require_once __DIR__ . '/../../../../core/php/core.inc.php';", "require_once '" . addslashes($core) . "';", $src);
 $tmp = sys_get_temp_dir() . '/tplinkcpl_class_test.php';
 file_put_contents($tmp, $src);
@@ -58,7 +77,7 @@ function adapter($id, $name, $online, $since, $local = false, $conf = array()) {
     $e->id = $id;
     $e->name = $name;
     $e->conf = $conf;
-    $e->cmds = array('online' => new cmd($online ? 1 : 0, date('Y-m-d H:i:s', $since)), 'local' => new cmd($local ? 1 : 0));
+    $e->cmds = array('online' => new cmd($online ? 1 : 0, date('Y-m-d H:i:s', $since)), 'local' => new cmd($local ? 1 : 0), 'role' => new cmd($local ? 'CCo · local' : 'STA'));
     return $e;
 }
 
@@ -100,7 +119,7 @@ eqLogic::$list = array($local, $fontaine, $portail, $grenier);
 
 reset_all(array('watchdogDelay' => 5, 'watchdogMinOffline' => 1, 'watchdogCooldown' => 30, 'watchdogMaxPerDay' => 2));
 check(tplinkcpl::watchdog($now) == 'action', '1 CPL hors ligne depuis 10 min : action');
-check(count($sent) == 1 && $sent[0]['action'] == 'command' && $sent[0]['cmd'] == 'reboot', 'action = redémarrage...');
+check(count($sent) == 1 && $sent[0]['action'] == 'command' && $sent[0]['cmd'] == 'reboot' && $sent[0]['mac'] == $local->getLogicalId(), 'action = redémarrage du coordinateur (ici le local)...');
 check(strpos(message::$list[0], 'Fontaine') !== false && strpos(message::$list[0], 'Portail') === false, '...pour Fontaine seulement (Portail < 5 min)');
 check(tplinkcpl::watchdog($now + 60) == 'cooldown', 'pas de nouvelle action pendant le délai');
 
@@ -110,6 +129,25 @@ check(tplinkcpl::watchdog($now) == 'ok' && count($sent) == 0, 'seuil 2 CPL : rie
 reset_all(array('watchdogDelay' => 5, 'watchdogAction' => 'network'));
 tplinkcpl::watchdog($now);
 check($sent[0]['action'] == 'network' && $sent[0]['cmd'] == 'reboot_all', 'mode réseau : reboot_all');
+
+/* the coordinator is not always the adapter wired to Jeedom */
+$local->cmds['role'] = new cmd('STA · local');
+$grenier->cmds['role'] = new cmd('CCo');
+$fontaine->cmds['role'] = new cmd('CCo'); // offline: last known role, must not count
+reset_all(array('watchdogDelay' => 5));
+tplinkcpl::watchdog($now);
+check(count($sent) == 1 && $sent[0]['cmd'] == 'reboot' && $sent[0]['mac'] == $grenier->getLogicalId(), 'coordinateur distant : c\'est lui qui redémarre');
+$local->cmds['role'] = new cmd('CCo · local');
+reset_all(array('watchdogDelay' => 5));
+tplinkcpl::watchdog($now);
+check($sent[0]['cmd'] == 'reboot_all', 'deux coordinateurs en ligne : tout le réseau');
+$local->cmds['role'] = new cmd('STA · local');
+$grenier->cmds['role'] = new cmd('STA');
+reset_all(array('watchdogDelay' => 5));
+tplinkcpl::watchdog($now);
+check($sent[0]['cmd'] == 'reboot_all', 'coordinateur introuvable : tout le réseau');
+$local->cmds['role'] = new cmd('CCo · local');
+$fontaine->cmds['role'] = new cmd('STA');
 
 /* escalation to the plug, then daily limit */
 $off = new cmd(); $on = new cmd();
@@ -159,6 +197,71 @@ $grenier->conf = array('dpw' => 'ABCD-EFGH-IJKL-MNOP');
 $portail->conf = array('dpw' => 'ABCD-EFGH-IJKL-MNOP');
 tplinkcpl::networkAction('set_nmk_all', 'Nouveau');
 check($sent[0]['cmd'] == 'set_nmk_all' && $sent[0]['value'] == 'Nouveau', 'mot de passe réseau envoyé au démon');
+
+/* ---- coordinator role ---- */
+function dev($id, $role, $nid = 'n1', $missed = 0) {
+    return array('mac' => sprintf('00:00:00:00:00:%02x', $id), 'online' => true, 'missed' => $missed, 'role' => $role, 'nid' => $nid);
+}
+$one = array(dev(10, 'CCo'), dev(13, 'STA'));
+$other = array(dev(10, 'STA'), dev(13, 'CCo'));
+reset_all(array());
+tplinkcpl::checkRoles($one, $now);
+tplinkcpl::checkRoles($other, $now + 60);
+tplinkcpl::checkRoles($one, $now + 120);
+check(count(message::$list) == 0, 'deux changements de rôle : pas de message');
+tplinkcpl::checkRoles($other, $now + 180);
+check(count(message::$list) == 1 && strpos(message::$list[0], '3 fois') !== false && strpos(message::$list[0], 'Grenier') !== false, '3 changements en 24 h : prévenu');
+tplinkcpl::checkRoles($one, $now + 240);
+check(count(message::$list) == 1, '...une seule fois par jour');
+
+reset_all(array());
+cache::set('tplinkcpl::lastReboot', $now);
+for ($i = 0; $i < 6; $i++) tplinkcpl::checkRoles($i % 2 ? $one : $other, $now + 60 * $i);
+check(count(message::$list) == 0, 'changements après un redémarrage demandé : ignorés');
+
+$two = array(dev(10, 'CCo', 'n1'), dev(13, 'CCo', 'n2'));
+reset_all(array());
+tplinkcpl::checkRoles($two, $now);
+tplinkcpl::checkRoles($two, $now + 240);
+check(count(message::$list) == 0, 'deux coordinateurs depuis moins de 5 min : rien');
+tplinkcpl::checkRoles($two, $now + 300);
+tplinkcpl::checkRoles($two, $now + 360);
+check(count(message::$list) == 1 && strpos(message::$list[0], 'Meuble, Grenier') !== false && strpos(message::$list[0], 'mot de passe') !== false, 'deux coordinateurs, NID différents : prévenu une fois');
+tplinkcpl::checkRoles($one, $now + 420);
+check(count(message::$list) == 2 && strpos(message::$list[1], 'un seul coordinateur') !== false, 'retour à un seul coordinateur : message');
+$two = array(dev(10, 'CCo'), dev(13, 'CCo'));
+reset_all(array());
+tplinkcpl::checkRoles($two, $now); tplinkcpl::checkRoles($two, $now + 300);
+check(strpos(message::$list[0], 'améliorez la liaison') !== false, 'deux coordinateurs, même NID : conseil sur la liaison');
+$stale = array(dev(10, 'CCo'), dev(13, 'CCo', 'n1', 1));
+reset_all(array());
+tplinkcpl::checkRoles($stale, $now); tplinkcpl::checkRoles($stale, $now + 300);
+check(count(message::$list) == 0, 'rôle d\'un CPL qui n\'a pas répondu : ignoré');
+reset_all(array('roleAlert' => 0));
+tplinkcpl::checkRoles($two, $now); tplinkcpl::checkRoles($two, $now + 300);
+check(count(message::$list) == 0, 'alerte désactivée : rien');
+
+/* ---- network map widget ---- */
+reset_all(array());
+$count = count(tplinkcpl::adapters());
+$mesh = tplinkcpl::createMesh();
+check($mesh->saved == 1 && tplinkcpl::createMesh() === $mesh, 'équipement de la carte créé sans MAC, une seule fois');
+check(count(tplinkcpl::adapters()) == $count, 'la carte n\'est pas comptée comme un adaptateur');
+$grenier->name = 'Grenier "est" <b>#id#';
+tplinkcpl::handleDaemonMessage(array('type' => 'state', 'devices' => $one));
+check($mesh->refreshed == 1, 'widget rafraîchi à chaque scan');
+foreach (array('dashboard', 'mobile') as $version) {
+    $html = $mesh->toHtml($version);
+    preg_match('/data-topology="([^"]*)"/', $html, $m);
+    $topology = json_decode(base64_decode($m[1]), true);
+    $names = array_column($topology['nodes'], 'name');
+    check(in_array($grenier->name, $names) && !in_array('Maillage CPL', $names) && strpos($html, '<b>') === false && strpos($html, '#mapJs#') === false, "widget $version : topologie intacte, sans la carte elle-même");
+}
+check($local->toHtml() == 'standard', 'les adaptateurs gardent le widget standard');
+$sent = array();
+$mesh->deviceAction('refresh');
+check($sent[0]['action'] == 'scan', 'rafraîchir la carte : lance un scan');
+try { $mesh->deviceAction('reboot'); check(false, 'carte : redémarrage refusé'); } catch (Exception $e) { check(true, 'carte : redémarrage refusé'); }
 
 echo $failures ? "\n$failures échec(s)\n" : "\nTous les tests passent\n";
 exit($failures ? 1 : 0);

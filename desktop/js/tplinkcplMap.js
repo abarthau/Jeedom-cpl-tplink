@@ -8,9 +8,10 @@
 
 var tplinkcplMap = (function () {
   var NS = 'http://www.w3.org/2000/svg'
-  var W = 900
-  var BOX_W = 196
-  var BOX_H = 72
+  // drawing size, set by render(): a widget is smaller, so its boxes are too (the text stays readable)
+  var FULL = { w: 900, boxW: 196, boxH: 72, name: 24 }
+  var COMPACT = { w: 620, boxW: 150, boxH: 54, name: 18 }
+  var W, BOX_W, BOX_H
 
   function el(name, attrs, parent) {
     var node = document.createElementNS(NS, name)
@@ -69,10 +70,10 @@ var tplinkcplMap = (function () {
       ordered[0].x = cx
       ordered[0].y = cy
     } else if (n === 2) {
-      ordered[0].x = cx - 220; ordered[0].y = cy
-      ordered[1].x = cx + 220; ordered[1].y = cy
+      ordered[0].x = cx - Math.min(220, W / 2 - BOX_W / 2 - 10); ordered[0].y = cy
+      ordered[1].x = cx + Math.min(220, W / 2 - BOX_W / 2 - 10); ordered[1].y = cy
     } else {
-      var rx = 330
+      var rx = Math.min(330, W / 2 - BOX_W / 2 - 10)
       var ry = height / 2 - BOX_H / 2 - 20
       ordered.forEach(function (node, i) {
         var angle = -Math.PI / 2 + i * 2 * Math.PI / n
@@ -168,8 +169,13 @@ var tplinkcplMap = (function () {
     return '#ffffff'
   }
 
+  /** options: emptyText, onClick(node), background, compact (dashboard widget: fills the container) */
   function render(container, topology, options) {
     options = options || {}
+    var size = options.compact ? COMPACT : FULL
+    W = size.w
+    BOX_W = size.boxW
+    BOX_H = size.boxH
     container.innerHTML = ''
     var nodes = (topology.nodes || []).filter(function (n) { return n.online || n.id })
     if (nodes.length === 0) {
@@ -182,7 +188,8 @@ var tplinkcplMap = (function () {
     }
     var height = nodes.length <= 2 ? 220 : Math.max(380, 140 + nodes.length * 45)
     var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + height, width: '100%', class: 'tplinkcplMap' }, container)
-    svg.style.maxHeight = (height + 40) + 'px'
+    if (container.style.height) svg.setAttribute('height', '100%') // fixed size (dashboard): fit in it
+    else svg.style.maxHeight = (height + 40) + 'px'
 
     var defs = el('defs', {}, svg)
     ;['#27ae60', '#f39c12', '#e74c3c', '#95a5a6'].forEach(function (color) {
@@ -230,20 +237,20 @@ var tplinkcplMap = (function () {
         stroke: stroke, 'stroke-width': n.local ? 3 : 2, 'stroke-dasharray': n.online ? '' : '6 4'
       }, g)
       el('circle', { cx: 12, cy: 12, r: 5, fill: n.online ? '#2ecc71' : '#e74c3c' }, g)
-      var name = n.name.length > 24 ? n.name.substr(0, 23) + '…' : n.name
-      text(g, BOX_W / 2 + 4, 27, name, { 'font-size': 13.5, 'font-weight': 'bold', fill: 'currentColor' })
+      var name = n.name.length > size.name ? n.name.substr(0, size.name - 1) + '…' : n.name
+      text(g, BOX_W / 2 + (options.compact ? 7 : 4), options.compact ? 20 : 27, name, { 'font-size': options.compact ? 13 : 13.5, 'font-weight': 'bold', fill: 'currentColor' })
       var details = []
       if (!n.online) details.push('hors ligne')
       else {
         if (n.local) details.push('local')
         if (n.role) details.push(n.role)
       }
-      if (n.model && n.model !== 'other') details.push(n.model)
-      text(g, BOX_W / 2, 44, details.join(' · '), { 'font-size': 11, fill: 'currentColor', opacity: 0.75 })
+      if (n.model && n.model !== 'other' && !options.compact) details.push(n.model)
+      text(g, BOX_W / 2, options.compact ? 34 : 44, details.join(' · '), { 'font-size': 11, fill: 'currentColor', opacity: 0.75 })
       var clients = n.online && n.clients ? n.clients : []
       var count = clients.filter(function (c) { return !c.self }).length
       if (n.online) {
-        text(g, BOX_W / 2, 62, count + (count > 1 ? ' appareils' : ' appareil'), {
+        text(g, BOX_W / 2, options.compact ? 47 : 62, count + (count > 1 ? ' appareils' : ' appareil'), {
           'font-size': 11, fill: 'currentColor', opacity: 0.75
         })
       }
@@ -261,5 +268,22 @@ var tplinkcplMap = (function () {
     placeLabels(svg, labels, boxes, options.background || backgroundOf(container))
   }
 
-  return { render: render, directionalRates: directionalRates }
+  /** Dashboard widget: the topology comes base64-encoded with the widget HTML (see core/template) */
+  function renderWidget(container, timeNode, clickable) {
+    var topology = JSON.parse(window.atob(container.getAttribute('data-topology')))
+    render(container, topology, {
+      compact: true,
+      emptyText: '{{Aucun scan pour le moment}}',
+      onClick: !clickable ? null : function (node) {
+        window.location.href = 'index.php?v=d&m=tplinkcpl&p=tplinkcpl&id=' + node.id
+      }
+    })
+    if (topology.time) {
+      var date = new Date(topology.time * 1000)
+      var today = date.toDateString() === new Date().toDateString()
+      timeNode.textContent = '{{Dernier scan}} ' + (today ? date.toLocaleTimeString() : date.toLocaleString())
+    }
+  }
+
+  return { render: render, renderWidget: renderWidget, directionalRates: directionalRates }
 })()

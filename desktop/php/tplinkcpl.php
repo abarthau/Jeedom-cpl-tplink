@@ -4,7 +4,8 @@ if (!isConnect('admin')) {
 }
 $plugin = plugin::byId('tplinkcpl');
 sendVarToJS('eqType', $plugin->getId());
-$eqLogics = eqLogic::byType($plugin->getId());
+$eqLogics = tplinkcpl::adapters();
+$mesh = tplinkcpl::mesh();
 
 /** Current value of an info command, '' when missing */
 function tplinkcpl_value($eqLogic, $logicalId) {
@@ -38,6 +39,13 @@ function tplinkcpl_value($eqLogic, $logicalId) {
         <br>
         <span>{{Mot de passe du réseau}}</span>
       </div>
+      <?php if ($mesh === null) { ?>
+      <div class="cursor logoSecondary" id="bt_tplinkcplMesh">
+        <i class="fas fa-project-diagram"></i>
+        <br>
+        <span>{{Carte sur le dashboard}}</span>
+      </div>
+      <?php } ?>
       <div class="cursor eqLogicAction logoSecondary" data-action="gotoPluginConf">
         <i class="fas fa-wrench"></i>
         <br>
@@ -75,6 +83,14 @@ function tplinkcpl_value($eqLogic, $logicalId) {
         echo '</div>';
         echo '</div>';
         echo '<div class="eqLogicThumbnailContainer">';
+        if ($mesh !== null) {
+            echo '<div class="eqLogicDisplayCard cursor ' . ($mesh->getIsEnable() ? '' : 'disableCard') . '" data-eqLogic_id="' . $mesh->getId() . '">';
+            echo '<img src="' . $plugin->getPathImgIcon() . '">';
+            echo '<br>';
+            echo '<span class="name">' . $mesh->getHumanName(true, true) . '</span>';
+            echo '<span class="hiddenAsCard displayTableRight hidden">{{widget de la carte}}</span>';
+            echo '</div>';
+        }
         foreach ($eqLogics as $eqLogic) {
             $opacity = ($eqLogic->getIsEnable()) ? '' : 'disableCard';
             $online = tplinkcpl_value($eqLogic, 'online') == 1;
@@ -189,6 +205,10 @@ function tplinkcpl_value($eqLogic, $logicalId) {
                 </div>
               </div>
 
+              <div class="alert alert-info tplinkcplMeshOnly" style="display:none;">
+                {{Cet équipement affiche la carte du réseau CPL. Choisissez son objet parent, sauvegardez, puis ouvrez cet objet sur le dashboard. La taille de la carte se règle en mode édition du dashboard.}}
+              </div>
+              <div class="tplinkcplAdapterOnly">
               <legend><i class="fas fa-plug"></i> {{Adaptateur CPL}}</legend>
               <div class="form-group">
                 <label class="col-sm-4 control-label">{{Adresse MAC}}
@@ -255,9 +275,10 @@ function tplinkcpl_value($eqLogic, $logicalId) {
                   </div>
                 </div>
               </div>
+              </div>
             </div>
 
-            <div class="col-lg-6">
+            <div class="col-lg-6 tplinkcplAdapterOnly">
               <legend><i class="fas fa-info"></i> {{Informations}}</legend>
               <div class="form-group">
                 <label class="col-sm-4 control-label">{{Type détecté}}

@@ -1,0 +1,34 @@
+<div class="eqLogic eqLogic-widget text-center allowResize #class# #category#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" style="width: #width#;height: #height#;#style#">
+  <div class="widget-name">
+    <span class="cmd refresh pull-right cursor" data-cmd_id="#refresh_id#"><i class="fas fa-sync"></i></span>
+    <span class="reportModeVisible">#name_display# <span class="object_name">#object_name#</span></span>
+    <a href="#eqLink#" class="reportModeHidden">#name_display# <span class="object_name">#object_name#</span></a>
+  </div>
+  <div class="tplinkcplMesh" data-topology="#topology#" style="height:calc(100% - 52px);padding:0 4px;"></div>
+  <div class="tplinkcplMeshTime" style="font-size:11px;line-height:16px;opacity:0.7;"></div>
+  <script>
+    (function () {
+      var root = document.querySelector('.eqLogic[data-eqLogic_uid="#uid#"]')
+      if (!root) return
+      var refresh = root.querySelector('.refresh')
+      if ('#refresh_id#' !== '') {
+        refresh.addEventListener('click', function () { jeedom.cmd.execute({ id: '#refresh_id#' }) })
+      } else {
+        refresh.remove()
+      }
+      function draw() {
+        var map = root.querySelector('.tplinkcplMesh')
+        tplinkcplMap.renderWidget(map, root.querySelector('.tplinkcplMeshTime'), '#clickable#' === '1')
+      }
+      if (window.tplinkcplMap && window.tplinkcplMap.renderWidget) return draw()
+      var script = document.getElementById('tplinkcplMapJs')
+      if (!script) {
+        script = document.createElement('script')
+        script.id = 'tplinkcplMapJs'
+        script.src = '#mapJs#'
+        document.head.appendChild(script)
+      }
+      script.addEventListener('load', draw)
+    })()
+  </script>
+</div>

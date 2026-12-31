@@ -45,6 +45,7 @@ Ce plugin met tout cela dans Jeedom : **une carte du réseau CPL**, l'état de c
 ## Fonctionnalités
 
 - 🗺️ **Carte du réseau** : chaque liaison avec son débit **dans chaque sens**, en couleur selon la qualité
+- 📌 **Widget de la carte** pour le dashboard et la version mobile
 - 🟢 **Présence** de chaque CPL (connecté / hors ligne), utilisable en alerte
 - 📶 **Débits PHY** par liaison et **débit moyen historisé** (graphes Jeedom)
 - 💻 **Appareils connectés** derrière chaque CPL : nom, adresse IP, adresse MAC
@@ -55,7 +56,8 @@ Ce plugin met tout cela dans Jeedom : **une carte du réseau CPL**, l'état de c
 - 🔑 **Mot de passe du réseau CPL** modifiable depuis Jeedom
 - ♻️ **Réinitialisation usine** (avec confirmation)
 - 🌐 **Tout le réseau d'un clic** : redémarrage ou nouveau mot de passe sur tous les CPL, le local en dernier
-- 🩺 **Surveillance automatique** : redémarre le réseau quand des CPL décrochent, puis coupe leur prise connectée si besoin
+- 🩺 **Surveillance automatique** : redémarre le coordinateur (ou tout le réseau) quand des CPL décrochent, puis coupe leur prise connectée si besoin
+- 👑 **Coordinateur suivi** : alerte si le réseau se coupe en deux ou si le rôle change trop souvent
 - 🧩 **Firmwares** : repère un CPL en retard sur les autres du même modèle, lien vers la page TP-Link
 - ⚙️ Démon Python **sans aucune dépendance** à installer
 
@@ -209,6 +211,7 @@ Ouvrez une [issue](https://github.com/abarthau/Jeedom-cpl-tplink/issues/new/choo
 plugin_info/          info.json, installation, page de configuration, icône
 core/class/           classe PHP du plugin (équipements, commandes, démon, carte)
 core/php/             point d'entrée des messages du démon
+core/template/        widget de la carte (dashboard et mobile)
 desktop/              page du plugin, carte du réseau (SVG, sans bibliothèque)
 resources/tplinkcpld/ démon Python : trames HomePlug AV (homeplug.py), MAC → IP (hosts.py)
 tests/                tests unitaires (réseau CPL simulé), lancés sous n'importe quel OS

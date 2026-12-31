@@ -114,6 +114,13 @@ $('#bt_tplinkcplNmkAll').off('click').on('click', function () {
   })
 })
 
+/* Network map widget: creates its equipment, then opens it to choose the parent object */
+$('#bt_tplinkcplMesh').off('click').on('click', function () {
+  tplinkcplAjax({ action: 'createMesh' }, function (result) {
+    window.location.href = 'index.php?v=d&m=tplinkcpl&p=tplinkcpl&id=' + result.id
+  })
+})
+
 /* Plug commands for the watchdog (equipment page) */
 $('.tplinkcplSelectCmd').off('click').on('click', function () {
   var target = $(this).data('target')
@@ -171,6 +178,12 @@ function tplinkcplLoadClients() {
 
 /* Called by the core plugin template each time an equipment is displayed */
 function printEqLogic(_eqLogic) {
+  var isMesh = _eqLogic.logicalId === 'mesh' // network map widget: none of the adapter settings
+  $('.tplinkcplAdapterOnly').toggle(!isMesh)
+  $('.tplinkcplMeshOnly').toggle(isMesh)
+  if (isMesh) {
+    return
+  }
   tplinkcplLoadClients()
   tplinkcplUpdateDownload()
 }

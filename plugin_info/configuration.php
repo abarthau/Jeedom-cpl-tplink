@@ -79,10 +79,12 @@ foreach (glob('/sys/class/net/*') as $path) {
       <div class="col-md-2"><input class="configKey form-control" data-l1key="watchdogDelay" placeholder="5"/></div>
     </div>
     <div class="form-group">
-      <label class="col-md-4 control-label">{{Action}}</label>
+      <label class="col-md-4 control-label">{{Action}}
+        <sup><i class="fas fa-question-circle tooltips" title="{{Le coordinateur (CCo) est élu par les adaptateurs et peut changer : ce n'est pas forcément celui relié à Jeedom. S'il est introuvable, ou s'il y en a plusieurs, tout le réseau est redémarré.}}"></i></sup>
+      </label>
       <div class="col-md-4">
         <select class="configKey form-control" data-l1key="watchdogAction">
-          <option value="local">{{Redémarrer l'adaptateur local (coordinateur)}}</option>
+          <option value="cco">{{Redémarrer le coordinateur du moment (CCo)}}</option>
           <option value="network">{{Redémarrer tout le réseau, le local en dernier}}</option>
         </select>
       </div>
@@ -102,6 +104,13 @@ foreach (glob('/sys/class/net/*') as $path) {
     <div class="form-group">
       <label class="col-md-4 control-label">{{Durée de coupure de la prise (s)}}</label>
       <div class="col-md-2"><input class="configKey form-control" data-l1key="watchdogPlugOffTime" placeholder="15"/></div>
+    </div>
+    <legend><i class="fas fa-crown"></i> {{Coordinateur du réseau}}</legend>
+    <div class="form-group">
+      <label class="col-md-4 control-label">{{Prévenir si le coordinateur est instable}}
+        <sup><i class="fas fa-question-circle tooltips" title="{{Message dans le centre de messages si deux coordinateurs coexistent plus de 5 minutes (réseau coupé en deux), ou si le rôle change au moins 3 fois en 24 heures. Fonctionne même sans la surveillance automatique.}}"></i></sup>
+      </label>
+      <div class="col-md-2"><input type="checkbox" class="configKey" data-l1key="roleAlert" checked/></div>
     </div>
     <legend><i class="fas fa-cogs"></i> {{Démon}}</legend>
     <div class="form-group">

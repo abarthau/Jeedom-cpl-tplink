@@ -14,14 +14,18 @@ try {
     ajax::init();
 
     if (init('action') == 'scan') {
-        $before = count(eqLogic::byType('tplinkcpl'));
+        $before = count(tplinkcpl::adapters());
         tplinkcpl::sendToDaemon(array('action' => 'scan'));
         sleep(8); // broadcast answers + per-adapter queries, then the daemon calls back
-        ajax::success(array('created' => count(eqLogic::byType('tplinkcpl')) - $before));
+        ajax::success(array('created' => count(tplinkcpl::adapters()) - $before));
     }
 
     if (init('action') == 'topology') {
         ajax::success(tplinkcpl::getTopology());
+    }
+
+    if (init('action') == 'createMesh') {
+        ajax::success(array('id' => tplinkcpl::createMesh()->getId()));
     }
 
     if (init('action') == 'clients') {

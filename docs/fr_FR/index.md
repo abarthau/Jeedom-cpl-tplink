@@ -75,6 +75,15 @@ La carte reprend le dernier scan du démon et se redessine toutes les 15 seconde
 
 Exemple réel ci-dessus : le CPL Fontaine ne répond pas, il est en pointillés ; les débits rouges (< 100 Mb/s) trahissent des prises sur des circuits différents ou éloignées.
 
+### Carte sur le dashboard
+
+Le bouton **Carte sur le dashboard** (section *Gestion*) crée un équipement « Maillage CPL » dont le widget est cette carte, en version compacte. Choisissez son **objet parent** et sauvegardez : la carte apparaît dans cet objet, sur le dashboard et en version mobile.
+
+- Elle se redessine après chaque scan ; l'heure du dernier scan est affichée en dessous.
+- Sa taille se règle en mode édition du dashboard.
+- Le bouton de rafraîchissement lance un scan immédiat ; pour un administrateur, un clic sur un adaptateur ouvre sa fiche.
+- Pour la retirer, supprimez l'équipement « Maillage CPL ».
+
 ### Tableau d'état
 
 Sous les tuiles, un tableau résume tout le réseau : modèle, MAC, état, rôle (CCo = coordinateur du réseau, STA = station), débit moyen dans chaque sens, liens vers les autres CPL, firmware et date du dernier contact.
@@ -164,7 +173,7 @@ Quand des adaptateurs décrochent, le plugin peut redémarrer le réseau à votr
 | Activer la surveillance automatique | Marche / arrêt | non |
 | Nombre d'adaptateurs hors ligne | Nombre minimal d'adaptateurs hors ligne en même temps pour agir | 1 |
 | Durée hors ligne avant d'agir | Temps de coupure toléré avant d'agir (minutes, 2 minimum) | 5 |
-| Action | Redémarrer l'adaptateur local (coordinateur), ou tout le réseau, le local en dernier | adaptateur local |
+| Action | Redémarrer le coordinateur du moment (CCo), ou tout le réseau, le local en dernier. Si le coordinateur est introuvable, ou s'il y en a plusieurs, tout le réseau est redémarré | coordinateur |
 | Délai entre deux actions | Temps laissé au réseau pour se reformer (minutes, 5 minimum) | 30 |
 | Nombre maximal d'actions par jour | Au-delà, plus d'action automatique jusqu'au lendemain, et vous êtes prévenu | 4 |
 | Durée de coupure de la prise | Pour la coupure d'alimentation, voir ci-dessous (secondes) | 15 |
@@ -175,6 +184,17 @@ Sur la fiche de chaque adaptateur :
 - **Prise : couper / rallumer** : commandes d'une prise connectée (Zigbee, Z-Wave…) qui alimente l'adaptateur. Un adaptateur complètement décroché ne reçoit plus aucun ordre par le courant porteur : si le premier redémarrage n'a pas suffi, la surveillance coupe puis rallume sa prise à la tentative suivante. Préférez une prise simple, sans filtre, qui atténue peu le signal.
 
 Chaque action est écrite dans le log et dans le centre de messages, ainsi que le retour à la normale.
+
+### Le coordinateur du réseau
+
+Les adaptateurs élisent entre eux un **coordinateur** (CCo) ; les autres sont des stations (STA). C'est normal, et ce n'est pas forcément l'adaptateur relié à Jeedom. Le rôle peut changer, par exemple après un redémarrage. Le rôle affiché pour un adaptateur hors ligne est le dernier connu.
+
+Avec l'option **Prévenir si le coordinateur est instable** (active par défaut, même sans la surveillance automatique), un message apparaît dans le centre de messages dans deux cas :
+
+- **deux coordinateurs** en ligne pendant plus de 5 minutes : le réseau est coupé en deux. Si leurs « Réseau (NID) » diffèrent, ils n'ont sans doute plus le même mot de passe et il faut réappairer celui qui est à part ; s'ils sont identiques, c'est sans doute la liaison qui est trop faible ;
+- **au moins 3 changements** de coordinateur en 24 heures : le réseau se coupe et se reforme. Les changements qui suivent un redémarrage demandé depuis Jeedom ne sont pas comptés.
+
+Le plus souvent, la partie coupée du réseau n'est plus joignable du tout depuis Jeedom : ses adaptateurs apparaissent alors simplement **hors ligne**, sans alerte de double coordinateur.
 
 ## Firmwares
 

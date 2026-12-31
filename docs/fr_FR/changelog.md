@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-31 — 1.5
+
+- **Carte sur le dashboard** : un widget affiche le maillage des CPL (liens, débits, rôles, adaptateurs hors ligne) sur le dashboard et en version mobile, redessiné à chaque scan. Bouton **Carte sur le dashboard** de la page du plugin.
+- **Surveillance automatique** : redémarre le **coordinateur du moment** (CCo), qui n'est pas forcément l'adaptateur relié à Jeedom. S'il est introuvable, ou s'il y en a plusieurs, tout le réseau est redémarré. L'ancien réglage « adaptateur local » est converti.
+- **Coordinateur instable** : message si deux coordinateurs coexistent plus de 5 minutes, ou si le rôle change au moins 3 fois en 24 heures (désactivable).
+
 ## 2026-12-24 — 1.4.1
 
 - Le changement du mot de passe de tout le réseau est refusé, sans rien modifier, tant qu'un adaptateur surveillé est hors ligne.
