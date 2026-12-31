@@ -162,16 +162,21 @@ def factory_defaults_request(dst, src):
     return qca_frame(dst, src, VS_FAC_DEFAULTS)
 
 
-def read_parameters_request(dst, src):
-    """First 1400 bytes of the parameter block, read only (open-plc-utils plc/plcID.c,
-    ReadKey2: QCA7420 and newer)."""
-    spec = struct.pack('<HHIHHHI', 0, 18, 0, 0x7002, 0, 1400, 0)  # read from memory, parameters module
+PARAMETERS_CHUNK = 1400
+
+
+def read_parameters_request(dst, src, flash=False, offset=0):
+    """1400 bytes of the parameter block, read only (open-plc-utils plc/plcID.c,
+    ReadKey2, and plc/ModuleRead.c: QCA7420 and newer)."""
+    # operation 0: read from memory, 1: read from flash; 0x7002: parameters module
+    spec = struct.pack('<HHIHHHI', 1 if flash else 0, 18, 0, 0x7002, 0, PARAMETERS_CHUNK, offset)
     return qca_frame(dst, src, VS_MODULE_OPERATION, b'\x00' * 4 + b'\x01' + spec)
 
 
-def read_parameters_request_old(dst, src):
-    """Same for older chips (plcID.c, ReadKey1)."""
-    return qca_frame(dst, src, VS_RD_MOD, struct.pack('<BBHI', 2, 0, 1024, 0) + b'\x00' * 16)
+def read_parameters_request_old(dst, src, dak=b'\x00' * 16):
+    """Same for older chips (plcID.c, ReadKey1). The request carries a DAK, that a
+    protected adapter compares with its own (status 0x58, "DAK Mismatch")."""
+    return qca_frame(dst, src, VS_RD_MOD, struct.pack('<BBHI', 2, 0, 1024, 0) + dak)
 
 
 def push_button_request(dst, src, action):
@@ -388,15 +393,18 @@ def parse_status(payload):
 
 
 def parse_parameters(mmtype, payload):
-    """Data of a parameter block read, None when the adapter refused.
+    """(status, data) of a parameter block read; status 0 = accepted.
     It holds the adapter's keys: never log it."""
     if mmtype == VS_MODULE_OPERATION | MMTYPE_CNF:
-        if len(payload) < 27 or struct.unpack('<H', payload[0:2])[0] != 0:
-            return None
-        return payload[27:]
-    if len(payload) < 16 or payload[0] != 0:
-        return None
-    return payload[16:]
+        if len(payload) < 2:
+            raise MMEError('VS_MODULE_OPERATION trop court')
+        return struct.unpack('<H', payload[0:2])[0], payload[27:]
+    if not payload:
+        raise MMEError('VS_RD_MOD trop court')
+    return payload[0], payload[16:]
+
+
+STATUS_DAK_MISMATCH = 0x58  # VS_RD_MOD, open-plc-utils mme/MMECode.c
 
 
 def dak_from_parameters(data, mac):

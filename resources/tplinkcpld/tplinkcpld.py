@@ -396,21 +396,49 @@ class Daemon:
             self.wake.clear()
 
     # ---------------------------------------------------------------- commands
-    def read_dak(self, mac):
-        """Key derived from the DPW, as stored in the adapter. Returns (dak or None, answered)."""
-        ch = self.channel
-        answered = False
-        for build, mmtype in ((hp.read_parameters_request, hp.VS_MODULE_OPERATION),
-                              (hp.read_parameters_request_old, hp.VS_RD_MOD)):
-            msg = ch.exchange(build(mac, ch.mac), mmtype | hp.MMTYPE_CNF, src=mac, timeout=2.0)
-            if msg is None:
-                continue
-            answered = True
-            data = hp.parse_parameters(msg['mmtype'], msg['payload'])
-            dak = hp.dak_from_parameters(data, mac) if data else None
-            if dak:
-                return dak, True
-        return None, answered
+    def _read_block(self, mac, frame, mmtype):
+        """(status, data), or None without answer. Never log data: it holds keys."""
+        msg = self.channel.exchange(frame, mmtype | hp.MMTYPE_CNF, src=mac, timeout=2.0)
+        if msg is None:
+            return None
+        try:
+            return hp.parse_parameters(msg['mmtype'], msg['payload'])
+        except hp.MMEError as e:
+            LOG.debug('%s : %s', mac, e)
+            return None
+
+    def read_parameters(self, mac):
+        """Reads the start of the adapter's parameters, by every known way until its DAK shows.
+        Returns (dak or None, [data read], [what happened], old_refused)."""
+        src = self.channel.mac
+        new, old = hp.VS_MODULE_OPERATION, hp.VS_RD_MOD
+        ways = (
+            ('mémoire', new, [hp.read_parameters_request(mac, src, False, o) for o in (0, hp.PARAMETERS_CHUNK)]),
+            ('flash', new, [hp.read_parameters_request(mac, src, True, o) for o in (0, hp.PARAMETERS_CHUNK)]),
+            ('ancien format', old, [hp.read_parameters_request_old(mac, src)]),
+        )
+        blobs, notes, old_refused = [], [], False
+        for label, mmtype, frames in ways:
+            data, note = b'', ''
+            for frame in frames:
+                answer = self._read_block(mac, frame, mmtype)
+                if answer is None:
+                    note = note or 'pas de réponse'
+                    break
+                status, block = answer
+                if status:
+                    note = note or 'refus 0x%02x' % status
+                    old_refused = old_refused or mmtype == old
+                    break
+                data += block
+                dak = hp.dak_from_parameters(data, mac)
+                if dak:
+                    return dak, [data], [], False
+                note = 'clé absente'
+            if data:
+                blobs.append(data)
+            notes.append('%s : %s' % (label, note))
+        return None, blobs, notes, old_refused
 
     def check_dpw(self, mac, dpw=None):
         """Compares a DPW with the one of the adapter, without changing anything.
@@ -420,21 +448,45 @@ class Daemon:
         dpw = (dpw or '').strip() or self.known.get(mac, {}).get('dpw', '')
         if not dpw:
             return 'unknown', '%s : aucun DPW saisi' % name
-        dak, answered = self.read_dak(mac)
-        if dak is None:
-            hint = '' if hp.dpw_looks_valid(dpw) else ' ; mais le format attendu est ABCD-EFGH-IJKL-MNOP'
-            if answered:
-                return 'unknown', '%s : DPW invérifiable, l\'adaptateur ne laisse pas lire sa clé%s' % (name, hint)
+        expected = hp.dak_from_dpw(dpw)
+        others = [(self._name(m), hp.dak_from_dpw(d['dpw'])) for m, d in self.known.items() if m != mac and d.get('dpw')]
+        good = ('match', '%s : DPW correct' % name)
+
+        def swapped(other):  # labels mixed up between two adapters
+            return 'mismatch', '%s : DPW incorrect, son vrai code est celui saisi sur la fiche de %s (inversion ?)' % (name, other)
+
+        dak, blobs, notes, old_refused = self.read_parameters(mac)
+        if dak == expected or any(expected in b for b in blobs):
+            return good
+        for other, key in others:
+            if key != expected and (dak == key or any(key in b for b in blobs)):
+                return swapped(other)
+        valid = hp.dpw_looks_valid(dpw)
+        if dak:
+            return 'mismatch', '%s : DPW incorrect%s' % (
+                name, ', faute de frappe ou étiquette d\'un autre adaptateur' if valid
+                else ', le format attendu est ABCD-EFGH-IJKL-MNOP')
+
+        # The key can't be read. A protected adapter may still accept the read when the
+        # request carries the right key: refused without it and accepted with it = correct.
+        if old_refused:
+            def accepts(key):
+                answer = self._read_block(mac, hp.read_parameters_request_old(mac, self.channel.mac, key), hp.VS_RD_MOD)
+                return None if answer is None else answer[0]
+            status = accepts(expected)
+            if status == 0:
+                return good
+            for other, key in others:
+                if key != expected and accepts(key) == 0:
+                    return swapped(other)
+            notes.append('avec la clé : ' + ('pas de réponse' if status is None else 'refus 0x%02x' % status))
+            if status == hp.STATUS_DAK_MISMATCH:  # not proven on real adapters: said, but not taken as certain
+                return 'unknown', '%s : l\'adaptateur répond que la clé ne correspond pas, DPW probablement incorrect (%s)' % (
+                    name, ', '.join(notes))
+        hint = '' if valid else ' ; mais le format attendu est ABCD-EFGH-IJKL-MNOP'
+        if all(n.endswith('pas de réponse') for n in notes):
             return 'unknown', '%s : DPW invérifiable, pas de réponse de l\'adaptateur%s' % (name, hint)
-        if hp.dak_from_dpw(dpw) == dak:
-            return 'match', '%s : DPW correct' % name
-        for other, dev in self.known.items():  # labels mixed up between two adapters?
-            if other != mac and dev.get('dpw') and hp.dak_from_dpw(dev['dpw']) == dak:
-                return 'mismatch', '%s : DPW incorrect, son vrai code est celui saisi sur la fiche de %s (inversion ?)' % (
-                    name, self._name(other))
-        return 'mismatch', '%s : DPW incorrect%s' % (
-            name, ', faute de frappe ou étiquette d\'un autre adaptateur' if hp.dpw_looks_valid(dpw)
-            else ', le format attendu est ABCD-EFGH-IJKL-MNOP')
+        return 'unknown', '%s : DPW invérifiable, l\'adaptateur ne laisse pas lire sa clé%s (%s)' % (name, hint, ', '.join(notes))
 
     def run_command(self, mac, cmd, value=None, dpw_checked=False):
         """Returns (ok, message)."""

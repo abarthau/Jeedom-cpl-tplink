@@ -989,7 +989,7 @@ class tplinkcpl extends eqLogic {
      * Compares a DPW (typed, maybe not saved yet) with the one of the adapter; changes nothing.
      * Returns array(result => match|mismatch|unknown, message).
      */
-    public function checkDpw($dpw, $timeout = 12) {
+    public function checkDpw($dpw, $timeout = 25) {
         if ($this->isMesh() || trim((string) $dpw) == '') {
             throw new Exception(__('Saisissez d\'abord le mot de passe de l\'appareil (DPW)', __FILE__));
         }

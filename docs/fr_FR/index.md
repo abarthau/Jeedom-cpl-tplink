@@ -44,7 +44,7 @@ Le bouton **Scanner le réseau CPL** de la page du plugin crée un équipement p
 | Modèle | sert à comparer les firmwares et au lien de téléchargement |
 | Version matérielle | « Ver » de l'étiquette, par exemple 4.0 ou 4.40 ; voir [Firmwares](#firmwares) |
 | Adresse IP | facultatif, pour le TL-WPA8631P : surveille la joignabilité IP et ouvre son interface web |
-| Mot de passe de l'appareil (DPW) | code « PWD » de l'étiquette ; il ne sert qu'à changer à distance le mot de passe réseau de cet adaptateur ; il est stocké chiffré |
+| Powerline Key / DPW | code « PWD » ou « Powerline Key » de l'étiquette ; il ne sert qu'à changer à distance le mot de passe réseau de cet adaptateur ; il est stocké chiffré |
 
 ## Commandes
 
@@ -127,7 +127,7 @@ Le champ « Modèle » est rempli automatiquement tant qu'il est sur « Autre »
 |---|---|---|
 | Rôle | former le réseau : les adaptateurs ne communiquent qu'avec ceux qui ont le même | autoriser le changement du mot de passe réseau d'un adaptateur **à distance** |
 | Combien | un seul, commun à tous les adaptateurs | un par adaptateur, tous différents |
-| Valeur | celle que vous choisissez, ou une valeur aléatoire après un appairage par le bouton Pair | code « PWD » de l'étiquette, de la forme `ABCD-EFGH-IJKL-MNOP` |
+| Valeur | celle que vous choisissez, ou une valeur aléatoire après un appairage par le bouton Pair | code « PWD » ou « Powerline Key » de l'étiquette (c'est la même chose), de la forme `ABCD-EFGH-IJKL-MNOP` |
 | Modifiable | oui | non, le plugin ne le change jamais |
 
 Pour modifier un adaptateur distant, l'adaptateur local chiffre le nouveau mot de passe réseau avec une clé calculée à partir du DPW du destinataire : il faut donc avoir lu l'étiquette de l'appareil. Le DPW ne passe pas en clair sur le courant porteur, et Jeedom le stocke chiffré. L'adaptateur local n'en a pas besoin : Jeedom lui parle directement par Ethernet.
@@ -147,7 +147,8 @@ Après avoir saisi le code sur la fiche d'un adaptateur, cliquez sur **Vérifier
 |---|---|
 | Correct | le code est bien celui de cet adaptateur |
 | Incorrect | faute de frappe, ou étiquette d'un autre adaptateur ; si le vrai code est enregistré sur une autre fiche, le plugin dit laquelle |
-| Invérifiable | l'adaptateur n'a pas répondu, ou ne laisse pas lire sa clé : on ne peut rien en conclure |
+| Invérifiable | l'adaptateur n'a pas répondu, ou ne laisse pas lire sa clé : on ne peut rien en conclure. Le message donne entre parenthèses la réponse à chaque essai, utile pour signaler un problème |
+| Probablement incorrect | l'adaptateur répond que la clé ne correspond pas, sans que le plugin ait pu la lire |
 
 Le démon lit dans l'adaptateur la clé dérivée de son DPW et la compare à celle du code saisi. Cette clé n'est ni affichée, ni écrite dans les logs, ni transmise à Jeedom.
 

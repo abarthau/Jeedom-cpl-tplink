@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-31 — 1.7.1
+
+- Vérification du DPW : autres moyens de lecture pour les adaptateurs qui refusent le premier (dont les modèles Wi-Fi), et message qui précise la réponse de l'adaptateur.
+- Le champ DPW s'appelle « Powerline Key / DPW » : c'est le même code, nommé différemment selon les étiquettes.
+
 ## 2026-12-31 — 1.7
 
 - **Version matérielle** (4.0, 4.40…) sur la fiche de chaque adaptateur : lue sur son interface web si elle y figure, sinon à recopier de l'étiquette.

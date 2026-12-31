@@ -270,8 +270,8 @@ function tplinkcpl_value($eqLogic, $logicalId) {
                 </div>
               </div>
               <div class="form-group">
-                <label class="col-sm-4 control-label">{{Mot de passe de l'appareil (DPW)}}
-                  <sup><i class="fas fa-question-circle tooltips" title="{{Code « PWD » imprimé sur l'étiquette (ex. ABCD-EFGH-IJKL-MNOP). Nécessaire uniquement pour changer à distance le mot de passe réseau de cet adaptateur. Stocké chiffré.}}"></i></sup>
+                <label class="col-sm-4 control-label">{{Powerline Key / DPW}}
+                  <sup><i class="fas fa-question-circle tooltips" title="{{Code « Powerline Key » ou « PWD » imprimé sur l'étiquette, différent de la clé Wi-Fi (ex. ABCD-EFGH-IJKL-MNOP). Nécessaire uniquement pour changer à distance le mot de passe réseau de cet adaptateur. Stocké chiffré.}}"></i></sup>
                 </label>
                 <div class="col-sm-6">
                   <div class="input-group">

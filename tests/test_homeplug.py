@@ -144,6 +144,7 @@ class FakeChannel:
         self.remote_online = True
         self.pib = {}  # mac -> DPW in the adapter; '' = refuses the read
         self.old_read = False
+        self.protected = {}  # mac -> DPW: old read accepted only with the right key
         self.remote_misses_broadcast = False  # weak link: broadcast lost, unicast answered
 
     def exchange(self, frame, cnf_type, src=None, timeout=1.0, collect=False):
@@ -165,6 +166,9 @@ class FakeChannel:
             answers = [reply(dst, HOST, 0xA039, nw_info_v1_payload(2 if dst == LOCAL else 0, 1, stations), mmv=1)]
         elif t in (hp.VS_RS_DEV, hp.VS_FAC_DEFAULTS, hp.VS_SET_KEY) and dst in adapters:
             answers = [reply(dst, HOST, t | 1, b'\x00')]
+        elif t == hp.VS_RD_MOD and dst in self.protected:
+            ok = frame[28:44] == hp.dak_from_dpw(self.protected[dst])
+            answers = [reply(dst, HOST, t | 1, (b'\x00' if ok else b'\x58') + b'\x00' * 40)]
         elif t in (hp.VS_MODULE_OPERATION, hp.VS_RD_MOD) and dst in adapters and dst in self.pib:
             old = t == hp.VS_RD_MOD
             if not self.pib[dst] or old != self.old_read:
@@ -307,6 +311,22 @@ class DaemonTests(unittest.TestCase):
         self.d.handle({'action': 'command', 'mac': REMOTE, 'cmd': 'check_dpw', 'value': good})
         self.assertEqual((self.sent[-1]['result'], self.sent[-1]['ok']), ('match', True))
         self.assertNotIn(good, str(self.sent[-1]))
+
+    def test_check_dpw_protected_adapter(self):
+        good, other = 'ABCD-EFGH-IJKL-MNOP', 'QRST-UVWX-YZAB-CDEF'
+        ch = self.d.channel
+        ch.pib = {REMOTE: ''}
+        self.assertIn('refus 0x11', self.d.check_dpw(REMOTE)[1])   # the message says what was answered
+        ch.protected = {REMOTE: good}
+        self.assertEqual(self.d.check_dpw(REMOTE)[0], 'match')
+        result, text = self.d.check_dpw(REMOTE, other)
+        self.assertEqual(result, 'unknown')
+        self.assertIn('probablement incorrect', text)
+        ch.protected = {REMOTE: other}
+        self.d.known[LOCAL]['dpw'] = other
+        result, text = self.d.check_dpw(REMOTE)
+        self.assertEqual(result, 'mismatch')
+        self.assertIn('fiche de Box', text)
 
     def test_wrong_dpw_blocks_password_change(self):
         self.d.step_delay = 0
