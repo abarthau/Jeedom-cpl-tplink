@@ -45,7 +45,7 @@ Ce plugin met tout cela dans Jeedom : **une carte du réseau CPL**, l'état de c
 ## Fonctionnalités
 
 - 🗺️ **Carte du réseau** : chaque liaison avec son débit **dans chaque sens**, en couleur selon la qualité
-- 📌 **Widget de la carte** pour le dashboard et la version mobile
+- 📌 **Widget de la carte** pour le dashboard et la version mobile, en six apparences (clair, foncé, contraste élevé…)
 - 🟢 **Présence** de chaque CPL (connecté / hors ligne), utilisable en alerte
 - 📶 **Débits PHY** par liaison et **débit moyen historisé** (graphes Jeedom)
 - 💻 **Appareils connectés** derrière chaque CPL : nom, adresse IP, adresse MAC
@@ -54,6 +54,7 @@ Ce plugin met tout cela dans Jeedom : **une carte du réseau CPL**, l'état de c
 - 🔄 **Redémarrage** à distance, même pour un CPL sans IP
 - 🔗 **Appairage** (bouton Pair virtuel) et sortie du réseau
 - 🔑 **Mot de passe du réseau CPL** modifiable depuis Jeedom
+- ✔️ **Vérification du DPW** saisi : faute de frappe ou étiquettes inversées, sans rien modifier
 - ♻️ **Réinitialisation usine** (avec confirmation)
 - 🌐 **Tout le réseau d'un clic** : redémarrage ou nouveau mot de passe sur tous les CPL, le local en dernier
 - 🩺 **Surveillance automatique** : redémarre le coordinateur (ou tout le réseau) quand des CPL décrochent, puis coupe leur prise connectée si besoin

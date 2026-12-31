@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-31 — 1.6
+
+- **Apparences du widget** : automatique (thème de Jeedom), clair, foncé, bleu nuit, pastel, contraste élevé (adapté au daltonisme), avec aperçu sur la fiche « Maillage CPL ».
+- **Vérification du DPW** : bouton **Vérifier** à côté du champ, avant même de sauvegarder, et **Vérifier les DPW** pour toutes les fiches. Repère une faute de frappe ou deux adaptateurs inversés, sans rien modifier. Uniquement à la demande.
+- Le changement de mot de passe réseau est refusé si le DPW d'un adaptateur distant est reconnu faux.
+- Un DPW saisi en minuscules ou sans tirets est accepté.
+
 ## 2026-12-31 — 1.5
 
 - **Carte sur le dashboard** : un widget affiche le maillage des CPL (liens, débits, rôles, adaptateurs hors ligne) sur le dashboard et en version mobile, redessiné à chaque scan. Bouton **Carte sur le dashboard** de la page du plugin.

@@ -391,7 +391,47 @@ class Daemon:
             self.wake.clear()
 
     # ---------------------------------------------------------------- commands
-    def run_command(self, mac, cmd, value=None):
+    def read_dak(self, mac):
+        """Key derived from the DPW, as stored in the adapter. Returns (dak or None, answered)."""
+        ch = self.channel
+        answered = False
+        for build, mmtype in ((hp.read_parameters_request, hp.VS_MODULE_OPERATION),
+                              (hp.read_parameters_request_old, hp.VS_RD_MOD)):
+            msg = ch.exchange(build(mac, ch.mac), mmtype | hp.MMTYPE_CNF, src=mac, timeout=2.0)
+            if msg is None:
+                continue
+            answered = True
+            data = hp.parse_parameters(msg['mmtype'], msg['payload'])
+            dak = hp.dak_from_parameters(data, mac) if data else None
+            if dak:
+                return dak, True
+        return None, answered
+
+    def check_dpw(self, mac, dpw=None):
+        """Compares a DPW with the one of the adapter, without changing anything.
+        Returns ('match' | 'mismatch' | 'unknown', message)."""
+        mac = hp.normalize_mac(mac)
+        name = self._name(mac)
+        dpw = (dpw or '').strip() or self.known.get(mac, {}).get('dpw', '')
+        if not dpw:
+            return 'unknown', '%s : aucun DPW saisi' % name
+        dak, answered = self.read_dak(mac)
+        if dak is None:
+            hint = '' if hp.dpw_looks_valid(dpw) else ' ; mais le format attendu est ABCD-EFGH-IJKL-MNOP'
+            if answered:
+                return 'unknown', '%s : DPW invérifiable, l\'adaptateur ne laisse pas lire sa clé%s' % (name, hint)
+            return 'unknown', '%s : DPW invérifiable, pas de réponse de l\'adaptateur%s' % (name, hint)
+        if hp.dak_from_dpw(dpw) == dak:
+            return 'match', '%s : DPW correct' % name
+        for other, dev in self.known.items():  # labels mixed up between two adapters?
+            if other != mac and dev.get('dpw') and hp.dak_from_dpw(dev['dpw']) == dak:
+                return 'mismatch', '%s : DPW incorrect, son vrai code est celui saisi sur la fiche de %s (inversion ?)' % (
+                    name, self._name(other))
+        return 'mismatch', '%s : DPW incorrect%s' % (
+            name, ', faute de frappe ou étiquette d\'un autre adaptateur' if hp.dpw_looks_valid(dpw)
+            else ', le format attendu est ABCD-EFGH-IJKL-MNOP')
+
+    def run_command(self, mac, cmd, value=None, dpw_checked=False):
         """Returns (ok, message)."""
         ch = self.channel
         mac = hp.normalize_mac(mac)
@@ -435,6 +475,10 @@ class Daemon:
                     return False, 'Mot de passe de l\'appareil (DPW, sur l\'étiquette) requis pour modifier %s à distance' % name
                 if not self.local_mac:
                     return False, 'Adaptateur local inconnu : lancez un scan'
+                if not dpw_checked:
+                    result, text = self.check_dpw(mac)
+                    if result == 'mismatch':
+                        return False, 'Mot de passe réseau non modifié. ' + text
                 frame = hp.set_key_request(self.local_mac, ch.mac, nmk, remote_mac=mac, dak=hp.dak_from_dpw(dpw))
                 target = self.local_mac
             msg = ch.exchange(frame, hp.VS_SET_KEY | hp.MMTYPE_CNF, src=target, timeout=3.0)
@@ -459,6 +503,20 @@ class Daemon:
     def run_network_command(self, cmd, value=None):
         """Returns (ok, message)."""
         local, remotes = self._network_members()
+
+        if cmd == 'check_dpw_all':
+            lines, good = [], True
+            for mac in sorted(self.known, key=self._name):
+                if not self.known[mac].get('dpw'):
+                    if mac != local:  # the local adapter doesn't need it
+                        good = False
+                        lines.append('%s : DPW non renseigné' % self._name(mac))
+                    continue
+                result, text = self.check_dpw(mac)
+                good = good and result == 'match'
+                lines.append(text)
+            return good, 'Vérification des DPW : ' + (' | '.join(lines) or 'aucun adaptateur')
+
         if not local:
             return False, 'Adaptateur local inconnu : lancez un scan'
 
@@ -492,12 +550,16 @@ class Daemon:
             if missing:
                 return False, ('Changement annulé, aucun adaptateur modifié : mot de passe de l\'appareil (DPW) '
                                'manquant pour ' + ', '.join(missing))
+            # same for a wrong one; an adapter that can't be checked doesn't block the change
+            wrong = [text for result, text in map(self.check_dpw, remotes) if result == 'mismatch']
+            if wrong:
+                return False, 'Changement annulé, aucun adaptateur modifié. ' + ' | '.join(wrong)
             failed = []
             for mac in remotes:
-                ok, _ = self.run_command(mac, 'set_nmk', password)
+                ok, _ = self.run_command(mac, 'set_nmk', password, dpw_checked=True)
                 if not ok:  # one retry: the confirmation may have been lost on a weak link
                     time.sleep(self.step_delay)
-                    ok, _ = self.run_command(mac, 'set_nmk', password)
+                    ok, _ = self.run_command(mac, 'set_nmk', password, dpw_checked=True)
                 if not ok:
                     failed.append(self._name(mac))
                 time.sleep(self.step_delay)
@@ -548,9 +610,21 @@ class Daemon:
                 ok, text = False, '%s : %s' % (cmd, e)
             (LOG.info if ok else LOG.warning)(text)
             self.jeedom.send({'type': 'command_result', 'mac': '', 'cmd': cmd, 'ok': ok, 'message': text})
+            if cmd == 'check_dpw_all':
+                return  # nothing changed on the network
             threading.Timer(90 if cmd == 'reboot_all' else 10, self.wake.set).start()
         elif action == 'command':
             mac, cmd = message.get('mac', ''), message.get('cmd', '')
+            if cmd == 'check_dpw':
+                try:
+                    result, text = self.check_dpw(mac, message.get('value'))
+                except Exception as e:  # noqa: BLE001
+                    LOG.exception('Vérification du DPW')
+                    result, text = 'unknown', 'Vérification du DPW : %s' % e
+                LOG.info(text)
+                self.jeedom.send({'type': 'command_result', 'mac': mac, 'cmd': cmd, 'ok': result == 'match',
+                                  'result': result, 'message': text})
+                return
             try:
                 ok, text = self.run_command(mac, cmd, message.get('value'))
             except Exception as e:  # noqa: BLE001

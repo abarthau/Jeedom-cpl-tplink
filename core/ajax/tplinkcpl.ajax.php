@@ -45,6 +45,14 @@ try {
         ajax::success();
     }
 
+    if (init('action') == 'checkDpw') {
+        $eqLogic = tplinkcpl::byId(init('id'));
+        if (!is_object($eqLogic) || $eqLogic->getEqType_name() != 'tplinkcpl') {
+            throw new Exception(__('Équipement introuvable', __FILE__));
+        }
+        ajax::success($eqLogic->checkDpw(init('dpw')));
+    }
+
     if (init('action') == 'networkAction') {
         tplinkcpl::networkAction(init('command'), init('value', null));
         ajax::success();

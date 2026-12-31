@@ -263,5 +263,26 @@ $mesh->deviceAction('refresh');
 check($sent[0]['action'] == 'scan', 'rafraîchir la carte : lance un scan');
 try { $mesh->deviceAction('reboot'); check(false, 'carte : redémarrage refusé'); } catch (Exception $e) { check(true, 'carte : redémarrage refusé'); }
 
+/* skins */
+check(strpos($mesh->toHtml(), 'data-skin="auto"') !== false, 'apparence automatique par défaut');
+$mesh->conf['skin'] = 'dark';
+check(strpos($mesh->toHtml('mobile'), 'data-skin="dark"') !== false, 'apparence choisie transmise au widget');
+$mesh->conf['skin'] = '"><script>';
+check(strpos($mesh->toHtml(), 'data-skin="auto"') !== false, 'apparence inconnue : automatique');
+
+/* ---- DPW check ---- */
+$sent = array();
+tplinkcpl::$testSender = function ($params) use ($grenier) {
+    global $sent;
+    $sent[] = $params;
+    tplinkcpl::handleDaemonMessage(array('type' => 'command_result', 'mac' => $grenier->getLogicalId(), 'cmd' => 'check_dpw', 'ok' => false, 'result' => 'mismatch', 'message' => 'Grenier : DPW incorrect'));
+};
+$answer = $grenier->checkDpw(' ABCD-EFGH-IJKL-MNOP ');
+check($answer['result'] == 'mismatch' && $sent[0]['value'] == 'ABCD-EFGH-IJKL-MNOP', 'vérification du DPW : réponse du démon rendue');
+tplinkcpl::$testSender = function ($params) {};
+$answer = $grenier->checkDpw('ABCD-EFGH-IJKL-MNOP', 0.5);
+check($answer['result'] == 'unknown', 'démon muet : invérifiable, pas l\'ancienne réponse');
+try { $grenier->checkDpw(''); check(false, 'DPW vide refusé'); } catch (Exception $e) { check(true, 'DPW vide refusé'); }
+
 echo $failures ? "\n$failures échec(s)\n" : "\nTous les tests passent\n";
 exit($failures ? 1 : 0);

@@ -139,6 +139,8 @@ class FakeChannel:
         self.mac = HOST
         self.sent = []
         self.remote_online = True
+        self.pib = {}  # mac -> DPW in the adapter; '' = refuses the read
+        self.old_read = False
         self.remote_misses_broadcast = False  # weak link: broadcast lost, unicast answered
 
     def exchange(self, frame, cnf_type, src=None, timeout=1.0, collect=False):
@@ -160,6 +162,13 @@ class FakeChannel:
             answers = [reply(dst, HOST, 0xA039, nw_info_v1_payload(2 if dst == LOCAL else 0, 1, stations), mmv=1)]
         elif t in (hp.VS_RS_DEV, hp.VS_FAC_DEFAULTS, hp.VS_SET_KEY) and dst in adapters:
             answers = [reply(dst, HOST, t | 1, b'\x00')]
+        elif t in (hp.VS_MODULE_OPERATION, hp.VS_RD_MOD) and dst in adapters and dst in self.pib:
+            old = t == hp.VS_RD_MOD
+            if not self.pib[dst] or old != self.old_read:
+                answers = [reply(dst, HOST, t | 1, b'\x11' + b'\x00' * 40)]
+            else:
+                pib = b'\x07' * 40 + hp.mac_to_bytes(dst) + hp.dak_from_dpw(self.pib[dst]) + b'\x00' * 200
+                answers = [reply(dst, HOST, t | 1, b'\x00' * (16 if old else 27) + pib)]
         elif t == hp.CM_BRG_INFO and dst in adapters:
             behind = [HOST] if dst == LOCAL else [REMOTE_OWN, PC]
             body = bytes([1, 1, len(behind)]) + b''.join(hp.mac_to_bytes(m) for m in behind)
@@ -264,6 +273,47 @@ class DaemonTests(unittest.TestCase):
         self.assertEqual(resets, [REMOTE, LOCAL])          # local last; non-Qualcomm station skipped
         self.assertFalse(ok)
         self.assertIn('non Qualcomm', text)
+
+    def test_check_dpw(self):
+        good = 'ABCD-EFGH-IJKL-MNOP'
+        other = 'QRST-UVWX-YZAB-CDEF'
+        ch = self.d.channel
+        self.assertEqual(self.d.check_dpw(REMOTE)[0], 'unknown')           # no answer
+        ch.pib = {REMOTE: ''}
+        self.assertEqual(self.d.check_dpw(REMOTE)[0], 'unknown')           # read refused
+        ch.pib = {REMOTE: good, LOCAL: other}
+        self.assertEqual(self.d.check_dpw(REMOTE)[0], 'match')             # saved DPW
+        self.assertEqual(self.d.check_dpw(REMOTE, 'abcdefghijklmnop')[0], 'match')  # no dash, lower case
+        self.assertEqual(self.d.check_dpw(REMOTE, 'ABCD-EFGH-IJKL-MNOQ')[0], 'mismatch')
+        self.assertIn('format', self.d.check_dpw(REMOTE, 'ABCD-EFGH')[1])
+        ch.old_read = True
+        self.assertEqual(self.d.check_dpw(REMOTE)[0], 'match')             # older chips
+        ch.old_read = False
+        # labels swapped between the two adapters
+        self.d.known[LOCAL]['dpw'], self.d.known[REMOTE]['dpw'] = good, other
+        result, text = self.d.check_dpw(REMOTE)
+        self.assertEqual(result, 'mismatch')
+        self.assertIn('fiche de Box', text)
+        ok, text = self.d.run_network_command('check_dpw_all')
+        self.assertFalse(ok)
+        self.assertEqual(text.count('inversion'), 2)
+        # only reads were sent, and no answer gives a key away
+        kinds = {hp.parse_frame(f)['mmtype'] for f in ch.sent}
+        self.assertEqual(kinds, {hp.VS_MODULE_OPERATION, hp.VS_RD_MOD})
+        self.assertEqual(ch.sent[0][14:43].hex(), '00b0a000b052' + '00000000' + '01' + '0000' + '1200' + '00000000' + '0270' + '0000' + '7805' + '00000000')
+        self.d.handle({'action': 'command', 'mac': REMOTE, 'cmd': 'check_dpw', 'value': good})
+        self.assertEqual((self.sent[-1]['result'], self.sent[-1]['ok']), ('match', True))
+        self.assertNotIn(good, str(self.sent[-1]))
+
+    def test_wrong_dpw_blocks_password_change(self):
+        self.d.step_delay = 0
+        self.d.scan()
+        self.d.known['aa:aa:aa:00:00:01'] = {'mac': 'aa:aa:aa:00:00:01', 'dpw': 'ABCD-EFGH-IJKL-MNOP'}
+        self.d.channel.pib = {REMOTE: 'QRST-UVWX-YZAB-CDEF'}
+        for ok, text in (self.d.run_network_command('set_nmk_all', 'Nouveau2026'), self.d.run_command(REMOTE, 'set_nmk', 'x')):
+            self.assertFalse(ok)
+            self.assertIn('DPW incorrect', text)
+        self.assertNotIn(hp.VS_SET_KEY, [hp.parse_frame(f)['mmtype'] for f in self.d.channel.sent])
 
     def test_network_password(self):
         self.d.step_delay = 0

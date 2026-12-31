@@ -17,6 +17,16 @@ class tplinkcpl extends eqLogic {
         'other' => 'Autre adaptateur HomePlug AV',
     );
 
+    /** Looks of the network map widget (colours in desktop/js/tplinkcplMap.js) */
+    const SKINS = array(
+        'auto' => 'Automatique (thème de Jeedom)',
+        'light' => 'Clair',
+        'dark' => 'Foncé',
+        'night' => 'Bleu nuit',
+        'pastel' => 'Pastel',
+        'contrast' => 'Contraste élevé (adapté au daltonisme)',
+    );
+
     /** Logical id of the « network map » equipment, the only one that is not an adapter */
     const MESH_ID = 'mesh';
 
@@ -172,11 +182,12 @@ class tplinkcpl extends eqLogic {
     /**
      * Network-wide operation, remote adapters first and the local one last.
      *   reboot_all  : reboots every adapter
+     *   check_dpw_all : compares the DPW of each equipment with its adapter, changes nothing
      *   set_nmk_all : new network password on every adapter (DPW of each remote required)
      * Usable in a scenario code block: tplinkcpl::networkAction('reboot_all');
      */
     public static function networkAction($action, $value = null) {
-        if (!in_array($action, array('reboot_all', 'set_nmk_all'))) {
+        if (!in_array($action, array('reboot_all', 'set_nmk_all', 'check_dpw_all'))) {
             throw new Exception(__('Action réseau inconnue : ', __FILE__) . $action);
         }
         if ($action == 'set_nmk_all') {
@@ -207,7 +218,9 @@ class tplinkcpl extends eqLogic {
         }
         log::add(__CLASS__, 'info', 'Action réseau : ' . $action);
         self::sendToDaemon(array('action' => 'network', 'cmd' => $action, 'value' => $value));
-        self::noteReboot();
+        if ($action != 'check_dpw_all') {
+            self::noteReboot();
+        }
     }
 
     private static function isOnline($eqLogic) {
@@ -529,7 +542,8 @@ class tplinkcpl extends eqLogic {
                 break;
             case 'command_result':
                 $text = (string) $message['message'];
-                log::add(__CLASS__, $message['ok'] ? 'info' : 'error', $text);
+                $check = isset($message['cmd']) && strpos($message['cmd'], 'check_dpw') === 0; // a wrong DPW is no failure
+                log::add(__CLASS__, $message['ok'] ? 'info' : ($check ? 'warning' : 'error'), $text);
                 if ($message['mac'] == '') { // network-wide operation: shown in the Jeedom message centre
                     message::add(__CLASS__, $text);
                     config::save('lastNetworkAction', date('d/m H:i') . ' ' . $text, __CLASS__);
@@ -538,6 +552,9 @@ class tplinkcpl extends eqLogic {
                 $eqLogic = eqLogic::byLogicalId(self::normalizeMac($message['mac']), __CLASS__);
                 if (is_object($eqLogic)) {
                     $eqLogic->checkAndUpdateCmd('last_action', date('d/m H:i') . ' ' . $text);
+                    if ($check) { // checkDpw() is waiting for it
+                        cache::set('tplinkcpl::dpw::' . $eqLogic->getId(), json_encode(array('result' => $message['result'], 'message' => $text)), 60);
+                    }
                 }
                 break;
         }
@@ -624,6 +641,8 @@ class tplinkcpl extends eqLogic {
         $replace['#mapJs#'] = 'core/php/getResource.php?file=' . $js . '&md5=' . md5_file(__DIR__ . '/../../desktop/js/tplinkcplMap.js');
         // base64: the names of adapters and devices can't break out of the HTML attribute
         $replace['#topology#'] = base64_encode(json_encode(self::getTopology()));
+        $skin = $this->getConfiguration('skin', 'auto');
+        $replace['#skin#'] = isset(self::SKINS[$skin]) ? $skin : 'auto';
         $replace['#clickable#'] = isConnect('admin') ? '1' : '0'; // the equipment pages are for administrators
         $alias = jeedom::versionAlias($_version);
         return $this->postToHtml($_version, template_replace($replace, getTemplate('core', $alias, 'mesh', __CLASS__)));
@@ -928,6 +947,28 @@ class tplinkcpl extends eqLogic {
             }
             $cmd->save();
         }
+    }
+
+    /**
+     * Compares a DPW (typed, maybe not saved yet) with the one of the adapter; changes nothing.
+     * Returns array(result => match|mismatch|unknown, message).
+     */
+    public function checkDpw($dpw, $timeout = 12) {
+        if ($this->isMesh() || trim((string) $dpw) == '') {
+            throw new Exception(__('Saisissez d\'abord le mot de passe de l\'appareil (DPW)', __FILE__));
+        }
+        $key = 'tplinkcpl::dpw::' . $this->getId();
+        cache::set($key, '', 60);
+        self::sendToDaemon(array('action' => 'command', 'mac' => $this->getLogicalId(), 'cmd' => 'check_dpw', 'value' => trim($dpw)));
+        $end = microtime(true) + $timeout;
+        do {
+            $answer = json_decode((string) cache::byKey($key)->getValue(''), true);
+            if (is_array($answer)) {
+                return $answer;
+            }
+            usleep(300000);
+        } while (microtime(true) < $end);
+        return array('result' => 'unknown', 'message' => __('Pas de réponse du démon : réessayez, ou consultez le log', __FILE__));
     }
 
     /** Sends an action to this adapter through the daemon. */

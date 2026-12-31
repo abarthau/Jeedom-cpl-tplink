@@ -35,9 +35,11 @@ CM_BRG_INFO = 0x6020  # hosts bridged behind a station (faifa homeplug_av.h, Wir
 MS_PB_ENC = 0x8000
 VS_SW_VER = 0xA000
 VS_RS_DEV = 0xA01C
+VS_RD_MOD = 0xA024
 VS_NW_INFO = 0xA038
 VS_SET_KEY = 0xA050
 VS_FAC_DEFAULTS = 0xA07C
+VS_MODULE_OPERATION = 0xA0B0
 # Broadcom
 BCM_GET_HFID = 0xA05C
 
@@ -100,7 +102,19 @@ def nmk_from_password(password):
 
 def dak_from_dpw(dpw):
     """Device password printed on the adapter label (e.g. ABCD-EFGH-IJKL-MNOP)."""
-    return hpav_key(dpw.strip().upper(), DAK_SALT)
+    return hpav_key(normalize_dpw(dpw), DAK_SALT)
+
+
+def normalize_dpw(dpw):
+    """Upper case, with the dashes of the label even when they were left out."""
+    letters = re.sub(r'[\s-]', '', dpw).upper()
+    if len(letters) == 16:
+        return '-'.join(letters[i:i + 4] for i in range(0, 16, 4))
+    return dpw.strip().upper()
+
+
+def dpw_looks_valid(dpw):
+    return re.match(r'^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$', normalize_dpw(dpw)) is not None
 
 
 def _pad(frame):
@@ -146,6 +160,18 @@ def reset_request(dst, src):
 
 def factory_defaults_request(dst, src):
     return qca_frame(dst, src, VS_FAC_DEFAULTS)
+
+
+def read_parameters_request(dst, src):
+    """First 1400 bytes of the parameter block, read only (open-plc-utils plc/plcID.c,
+    ReadKey2: QCA7420 and newer)."""
+    spec = struct.pack('<HHIHHHI', 0, 18, 0, 0x7002, 0, 1400, 0)  # read from memory, parameters module
+    return qca_frame(dst, src, VS_MODULE_OPERATION, b'\x00' * 4 + b'\x01' + spec)
+
+
+def read_parameters_request_old(dst, src):
+    """Same for older chips (plcID.c, ReadKey1)."""
+    return qca_frame(dst, src, VS_RD_MOD, struct.pack('<BBHI', 2, 0, 1024, 0) + b'\x00' * 16)
 
 
 def push_button_request(dst, src, action):
@@ -344,6 +370,32 @@ def parse_status(payload):
     if not payload:
         raise MMEError('confirmation vide')
     return payload[0]
+
+
+def parse_parameters(mmtype, payload):
+    """Data of a parameter block read, None when the adapter refused.
+    It holds the adapter's keys: never log it."""
+    if mmtype == VS_MODULE_OPERATION | MMTYPE_CNF:
+        if len(payload) < 27 or struct.unpack('<H', payload[0:2])[0] != 0:
+            return None
+        return payload[27:]
+    if len(payload) < 16 or payload[0] != 0:
+        return None
+    return payload[16:]
+
+
+def dak_from_parameters(data, mac):
+    """DAK stored right after the adapter's MAC in the parameter block (pib/pib.h).
+    Looking for the MAC proves the layout is the expected one; None when it isn't
+    there, or when the key is blanked out."""
+    raw = mac_to_bytes(mac)
+    pos = data.find(raw)
+    while pos >= 0:
+        dak = data[pos + 6:pos + 22]
+        if len(dak) == 16 and len(set(dak)) > 4:
+            return dak
+        pos = data.find(raw, pos + 1)
+    return None
 
 
 def parse_push_button(payload):

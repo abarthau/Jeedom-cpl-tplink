@@ -39,6 +39,11 @@ function tplinkcpl_value($eqLogic, $logicalId) {
         <br>
         <span>{{Mot de passe du réseau}}</span>
       </div>
+      <div class="cursor logoSecondary" id="bt_tplinkcplDpwAll">
+        <i class="fas fa-check-double"></i>
+        <br>
+        <span>{{Vérifier les DPW}}</span>
+      </div>
       <?php if ($mesh === null) { ?>
       <div class="cursor logoSecondary" id="bt_tplinkcplMesh">
         <i class="fas fa-project-diagram"></i>
@@ -208,6 +213,16 @@ function tplinkcpl_value($eqLogic, $logicalId) {
               <div class="alert alert-info tplinkcplMeshOnly" style="display:none;">
                 {{Cet équipement affiche la carte du réseau CPL. Choisissez son objet parent, sauvegardez, puis ouvrez cet objet sur le dashboard. La taille de la carte se règle en mode édition du dashboard.}}
               </div>
+              <div class="form-group tplinkcplMeshOnly" style="display:none;">
+                <label class="col-sm-4 control-label">{{Apparence}}</label>
+                <div class="col-sm-6">
+                  <select class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="skin">
+                    <?php foreach (tplinkcpl::SKINS as $id => $label) {
+                        echo '<option value="' . $id . '">' . $label . '</option>';
+                    } ?>
+                  </select>
+                </div>
+              </div>
               <div class="tplinkcplAdapterOnly">
               <legend><i class="fas fa-plug"></i> {{Adaptateur CPL}}</legend>
               <div class="form-group">
@@ -244,7 +259,10 @@ function tplinkcpl_value($eqLogic, $logicalId) {
                   <sup><i class="fas fa-question-circle tooltips" title="{{Code « PWD » imprimé sur l'étiquette (ex. ABCD-EFGH-IJKL-MNOP). Nécessaire uniquement pour changer à distance le mot de passe réseau de cet adaptateur. Stocké chiffré.}}"></i></sup>
                 </label>
                 <div class="col-sm-6">
-                  <input type="password" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="dpw" autocomplete="new-password">
+                  <div class="input-group">
+                    <input type="password" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="dpw" autocomplete="new-password">
+                    <span class="input-group-btn"><a class="btn btn-default" id="bt_tplinkcplDpw" title="{{Vérifier ce code auprès de l'adaptateur, sans rien modifier}}"><i class="fas fa-check"></i> {{Vérifier}}</a></span>
+                  </div>
                 </div>
               </div>
 
@@ -276,6 +294,11 @@ function tplinkcpl_value($eqLogic, $logicalId) {
                 </div>
               </div>
               </div>
+            </div>
+
+            <div class="col-lg-6 tplinkcplMeshOnly" style="display:none;">
+              <legend><i class="fas fa-eye"></i> {{Aperçu}}</legend>
+              <div id="div_tplinkcplPreview" style="border-radius:6px;padding:4px;max-width:620px;"></div>
             </div>
 
             <div class="col-lg-6 tplinkcplAdapterOnly">

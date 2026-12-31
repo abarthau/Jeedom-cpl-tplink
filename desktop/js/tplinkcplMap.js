@@ -13,6 +13,26 @@ var tplinkcplMap = (function () {
   var COMPACT = { w: 620, boxW: 150, boxH: 54, name: 18 }
   var W, BOX_W, BOX_H
 
+  /* Looks. good/mid/low: rates; background and text empty: those of the page (Jeedom theme) */
+  var BASE = { background: '', text: '', good: '#27ae60', mid: '#f39c12', low: '#e74c3c', off: '#95a5a6', online: '#27ae60', local: '#2980b9' }
+  var SKINS = {
+    auto: BASE,
+    light: { background: '#ffffff', text: '#24313d', good: '#1e8449', mid: '#b05f00', low: '#c0392b', off: '#7b8a8b', online: '#1e8449', local: '#1f6fa8' },
+    dark: { background: '#1e2329', text: '#e6e9ed', good: '#2ecc71', mid: '#f5b041', low: '#ff6f61', off: '#8a949e', online: '#2ecc71', local: '#5dade2' },
+    night: { background: '#0b1f3a', text: '#dbe9ff', good: '#4fd1a5', mid: '#ffc766', low: '#ff8a80', off: '#7f93b2', online: '#5b8def', local: '#7fd4ff' },
+    pastel: { background: '#fbf6ee', text: '#4a4238', good: '#3f7f62', mid: '#a8681f', low: '#b5524a', off: '#9a9186', online: '#7fae96', local: '#7b93c4' },
+    // blue / yellow / vermilion: told apart by colour-blind people (Okabe-Ito)
+    contrast: { background: '#000000', text: '#ffffff', good: '#56b4e9', mid: '#f0e442', low: '#ff7f2a', off: '#b0b0b0', online: '#ffffff', local: '#56b4e9' }
+  }
+  var colors = BASE
+
+  /** Background and text colour of the element holding a map */
+  function applySkin(node, skin) {
+    var s = SKINS[skin] || BASE
+    node.style.backgroundColor = s.background
+    node.style.color = s.text
+  }
+
   function el(name, attrs, parent) {
     var node = document.createElementNS(NS, name)
     for (var key in attrs) {
@@ -31,10 +51,10 @@ var tplinkcplMap = (function () {
   }
 
   function rateColor(rate) {
-    if (rate === null) return '#95a5a6'
-    if (rate >= 300) return '#27ae60'
-    if (rate >= 100) return '#f39c12'
-    return '#e74c3c'
+    if (rate === null) return colors.off
+    if (rate >= 300) return colors.good
+    if (rate >= 100) return colors.mid
+    return colors.low
   }
 
   /** Rate from a to b: what a says it transmits, else what b says it receives. */
@@ -94,7 +114,7 @@ var tplinkcplMap = (function () {
     var py = ux / len * offset
     var start = boxExit(a.x + px, a.y + py, b.x + px, b.y + py)
     var end = boxExit(b.x + px, b.y + py, a.x + px, a.y + py)
-    var color = stale ? '#95a5a6' : rateColor(rate)
+    var color = stale ? colors.off : rateColor(rate)
     var width = rate === null || stale ? 2 : Math.max(2, Math.min(7, rate / 120))
     var markerId = 'tplinkcplArrow' + color.replace('#', '')
     var g = el('g', { class: 'tplinkcplLink' }, svg)
@@ -169,10 +189,11 @@ var tplinkcplMap = (function () {
     return '#ffffff'
   }
 
-  /** options: emptyText, onClick(node), background, compact (dashboard widget: fills the container) */
+  /** options: emptyText, onClick(node), background, skin, compact (dashboard widget: fills the container) */
   function render(container, topology, options) {
     options = options || {}
     var size = options.compact ? COMPACT : FULL
+    colors = SKINS[options.skin] || BASE
     W = size.w
     BOX_W = size.boxW
     BOX_H = size.boxH
@@ -192,7 +213,7 @@ var tplinkcplMap = (function () {
     else svg.style.maxHeight = (height + 40) + 'px'
 
     var defs = el('defs', {}, svg)
-    ;['#27ae60', '#f39c12', '#e74c3c', '#95a5a6'].forEach(function (color) {
+    ;[colors.good, colors.mid, colors.low, colors.off].forEach(function (color) {
       var m = el('marker', {
         id: 'tplinkcplArrow' + color.replace('#', ''), viewBox: '0 0 10 10', refX: 8, refY: 5,
         markerWidth: 4, markerHeight: 4, orient: 'auto-start-reverse'
@@ -230,13 +251,13 @@ var tplinkcplMap = (function () {
         g.style.cursor = 'pointer'
         g.addEventListener('click', function () { options.onClick(n) })
       }
-      var stroke = !n.online ? '#95a5a6' : (n.local ? '#2980b9' : '#27ae60')
+      var stroke = !n.online ? colors.off : (n.local ? colors.local : colors.online)
       el('rect', {
         width: BOX_W, height: BOX_H, rx: 10, ry: 10,
-        fill: n.online ? (n.local ? 'rgba(41,128,185,0.15)' : 'rgba(39,174,96,0.10)') : 'rgba(149,165,166,0.10)',
+        fill: stroke, 'fill-opacity': n.online && n.local ? 0.15 : 0.1,
         stroke: stroke, 'stroke-width': n.local ? 3 : 2, 'stroke-dasharray': n.online ? '' : '6 4'
       }, g)
-      el('circle', { cx: 12, cy: 12, r: 5, fill: n.online ? '#2ecc71' : '#e74c3c' }, g)
+      el('circle', { cx: 12, cy: 12, r: 5, fill: n.online ? (colors === BASE ? '#2ecc71' : colors.good) : colors.low }, g)
       var name = n.name.length > size.name ? n.name.substr(0, size.name - 1) + '…' : n.name
       text(g, BOX_W / 2 + (options.compact ? 7 : 4), options.compact ? 20 : 27, name, { 'font-size': options.compact ? 13 : 13.5, 'font-weight': 'bold', fill: 'currentColor' })
       var details = []
@@ -271,8 +292,11 @@ var tplinkcplMap = (function () {
   /** Dashboard widget: the topology comes base64-encoded with the widget HTML (see core/template) */
   function renderWidget(container, timeNode, clickable) {
     var topology = JSON.parse(window.atob(container.getAttribute('data-topology')))
+    var skin = container.getAttribute('data-skin')
+    applySkin(container.parentNode, skin)
     render(container, topology, {
       compact: true,
+      skin: skin,
       emptyText: '{{Aucun scan pour le moment}}',
       onClick: !clickable ? null : function (node) {
         window.location.href = 'index.php?v=d&m=tplinkcpl&p=tplinkcpl&id=' + node.id
@@ -285,5 +309,5 @@ var tplinkcplMap = (function () {
     }
   }
 
-  return { render: render, renderWidget: renderWidget, directionalRates: directionalRates }
+  return { render: render, applySkin: applySkin, renderWidget: renderWidget, directionalRates: directionalRates }
 })()

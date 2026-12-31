@@ -121,6 +121,35 @@ $('#bt_tplinkcplMesh').off('click').on('click', function () {
   })
 })
 
+/* Preview of the widget with the selected look (equipment page of the map) */
+function tplinkcplPreview() {
+  var preview = document.getElementById('div_tplinkcplPreview')
+  if (!preview || !$(preview).is(':visible')) {
+    return
+  }
+  tplinkcplAjax({ action: 'topology' }, function (topology) {
+    var skin = $('.eqLogicAttr[data-l2key=skin]').value()
+    tplinkcplMap.applySkin(preview, skin)
+    tplinkcplMap.render(preview, topology, { compact: true, skin: skin, emptyText: '{{Aucun scan pour le moment}}' })
+  })
+}
+$('.eqLogicAttr[data-l2key=skin]').off('change.tplinkcpl').on('change.tplinkcpl', tplinkcplPreview)
+
+/* Device password: compared with the adapter, nothing is changed */
+$('#bt_tplinkcplDpw').off('click').on('click', function () {
+  $.fn.showAlert({ message: '{{Vérification du DPW en cours…}}', level: 'info' })
+  tplinkcplAjax({ action: 'checkDpw', id: tplinkcplCurrentId(), dpw: $('.eqLogicAttr[data-l2key=dpw]').value() }, function (answer) {
+    $.fn.showAlert({
+      message: $('<div>').text(answer.message).html(),
+      level: { match: 'success', mismatch: 'danger' }[answer.result] || 'warning'
+    })
+  })
+})
+
+$('#bt_tplinkcplDpwAll').off('click').on('click', function () {
+  tplinkcplNetwork('check_dpw_all')
+})
+
 /* Plug commands for the watchdog (equipment page) */
 $('.tplinkcplSelectCmd').off('click').on('click', function () {
   var target = $(this).data('target')
@@ -182,6 +211,11 @@ function printEqLogic(_eqLogic) {
   $('.tplinkcplAdapterOnly').toggle(!isMesh)
   $('.tplinkcplMeshOnly').toggle(isMesh)
   if (isMesh) {
+    var skin = $('.eqLogicAttr[data-l2key=skin]')
+    if (!skin.value()) {
+      skin.value('auto')
+    }
+    tplinkcplPreview()
     return
   }
   tplinkcplLoadClients()

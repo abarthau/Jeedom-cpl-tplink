@@ -81,8 +81,11 @@ Le bouton **Carte sur le dashboard** (section *Gestion*) crée un équipement «
 
 - Elle se redessine après chaque scan ; l'heure du dernier scan est affichée en dessous.
 - Sa taille se règle en mode édition du dashboard.
+- Son **apparence** se choisit sur la fiche de l'équipement « Maillage CPL », avec un aperçu : automatique (suit le thème de Jeedom), clair, foncé, bleu nuit, pastel ou contraste élevé (couleurs distinguables en cas de daltonisme). Sauvegardez, puis rechargez le dashboard.
 - Le bouton de rafraîchissement lance un scan immédiat ; pour un administrateur, un clic sur un adaptateur ouvre sa fiche.
 - Pour la retirer, supprimez l'équipement « Maillage CPL ».
+
+<p align="center"><img src="../images/widget-apparences.png" alt="Les apparences du widget : automatique, clair, foncé, bleu nuit, pastel, contraste élevé" width="700"><br><sub>Les six apparences (données d'exemple) : automatique, clair, foncé, bleu nuit, pastel, contraste élevé.</sub></p>
 
 ### Tableau d'état
 
@@ -134,6 +137,20 @@ Pour modifier un adaptateur distant, l'adaptateur local chiffre le nouveau mot d
 - la **clé Wi-Fi**, utilisée par les téléphones et les ordinateurs.
 
 Ni l'un ni l'autre ne sert au plugin.
+
+### Vérifier un DPW
+
+Après avoir saisi le code sur la fiche d'un adaptateur, cliquez sur **Vérifier**, à côté du champ (inutile de sauvegarder avant). Le bouton **Vérifier les DPW** de la page du plugin contrôle d'un coup toutes les fiches enregistrées et donne le résultat dans le centre de messages. Rien n'est modifié sur les adaptateurs, et la vérification ne se fait qu'à la demande.
+
+| Résultat | Signification |
+|---|---|
+| Correct | le code est bien celui de cet adaptateur |
+| Incorrect | faute de frappe, ou étiquette d'un autre adaptateur ; si le vrai code est enregistré sur une autre fiche, le plugin dit laquelle |
+| Invérifiable | l'adaptateur n'a pas répondu, ou ne laisse pas lire sa clé : on ne peut rien en conclure |
+
+Le démon lit dans l'adaptateur la clé dérivée de son DPW et la compare à celle du code saisi. Cette clé n'est ni affichée, ni écrite dans les logs, ni transmise à Jeedom.
+
+Avant un changement du mot de passe réseau, le DPW des adaptateurs distants est contrôlé de la même façon : s'il est reconnu faux, le changement est refusé. Un code invérifiable ne bloque pas.
 
 ### Si un adaptateur est hors ligne pendant le changement
 
