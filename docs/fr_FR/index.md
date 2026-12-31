@@ -81,7 +81,8 @@ Exemple réel ci-dessus : le CPL Fontaine ne répond pas, il est en pointillés 
 Le bouton **Carte sur le dashboard** (section *Gestion*) crée un équipement « Maillage CPL » dont le widget est cette carte, en version compacte. Choisissez son **objet parent** et sauvegardez : la carte apparaît dans cet objet, sur le dashboard et en version mobile.
 
 - Elle se redessine après chaque scan ; l'heure du dernier scan est affichée en dessous.
-- Sa taille se règle en mode édition du dashboard.
+- **Taille** : la carte occupe toute la place du widget et se redispose selon sa forme (bandeau large, carré, colonne). Étirez le widget en mode édition du dashboard, ou donnez sa largeur et sa hauteur sur la fiche « Maillage CPL ». Dans un bandeau, comptez au moins 200 pixels de haut pour 5 adaptateurs.
+- **Dans un Design** : ajoutez l'équipement « Maillage CPL », puis étirez-le en mode édition. Sa taille y est indépendante de celle du dashboard. Les options du Design permettent aussi de masquer le nom et de rendre le fond transparent.
 - Son **apparence** se choisit sur la fiche de l'équipement « Maillage CPL », avec un aperçu : automatique, clair ou pastel (pour un thème clair), foncé ou bleu nuit (pour un thème sombre), ou contraste élevé (couleurs distinguables en cas de daltonisme, sur les deux thèmes). Seules les couleurs des liaisons et des cadres changent : le widget n'a pas de fond, celui de Jeedom reste visible. Sauvegardez, puis rechargez le dashboard.
 - Le bouton de rafraîchissement lance un scan immédiat ; pour un administrateur, un clic sur un adaptateur ouvre sa fiche.
 - Pour la retirer, supprimez l'équipement « Maillage CPL ».

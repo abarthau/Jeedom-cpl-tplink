@@ -43,6 +43,7 @@ class eqLogic {
     function setEqType_name($v) {} function setName($v) { $this->name = $v; }
     function setIsEnable($v) { $this->enable = $v; } function getIsEnable() { return $this->enable; }
     function setIsVisible($v) { $this->visible = $v; } function getIsVisible() { return $this->visible; }
+    function getDisplay($k, $d = '') { return isset($this->display[$k]) ? $this->display[$k] : $d; }
     function setDisplay($k, $v) { $this->display[$k] = $v; }
     function save() { $this->preSave(); $this->saved++; if (!$this->id) { $this->id = 99; self::$list[] = $this; } }
     function setConfiguration($k, $v) { $this->conf[$k] = $v; }
@@ -278,6 +279,14 @@ $sent = array();
 $mesh->deviceAction('refresh');
 check($sent[0]['action'] == 'scan', 'rafraîchir la carte : lance un scan');
 try { $mesh->deviceAction('reboot'); check(false, 'carte : redémarrage refusé'); } catch (Exception $e) { check(true, 'carte : redémarrage refusé'); }
+
+/* size */
+$mesh->display = array('width' => '1200', 'height' => '90');
+$mesh->preSave();
+check($mesh->display == array('width' => '1200px', 'height' => '150px'), 'taille du widget : en pixels, minimum respecté');
+$mesh->display = array('width' => '', 'height' => 'auto');
+$mesh->preSave();
+check($mesh->display == array('width' => '', 'height' => 'auto'), 'taille vide ou auto : laissée à Jeedom');
 
 /* skins */
 check(strpos($mesh->toHtml(), 'data-skin="auto"') !== false, 'apparence automatique par défaut');

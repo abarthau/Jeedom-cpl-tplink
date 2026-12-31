@@ -129,10 +129,15 @@ function tplinkcplPreview() {
   }
   tplinkcplAjax({ action: 'topology' }, function (topology) {
     var skin = $('.eqLogicAttr[data-l2key=skin]').value()
+    // same proportions as the widget
+    var width = parseInt($('.eqLogicAttr[data-l1key=display][data-l2key=width]').value()) || 600
+    var height = parseInt($('.eqLogicAttr[data-l1key=display][data-l2key=height]').value()) || 460
+    preview.style.width = Math.min(width, preview.parentNode.clientWidth - 30) + 'px'
+    preview.style.height = Math.round(preview.clientWidth * Math.max(60, height - 50) / width) + 'px'
     tplinkcplMap.render(preview, topology, { compact: true, skin: skin, emptyText: '{{Aucun scan pour le moment}}' })
   })
 }
-$('.eqLogicAttr[data-l2key=skin]').off('change.tplinkcpl').on('change.tplinkcpl', tplinkcplPreview)
+$('.eqLogicAttr[data-l2key=skin],.eqLogicAttr[data-l1key=display]').off('change.tplinkcpl').on('change.tplinkcpl', tplinkcplPreview)
 
 /* Device password: compared with the adapter, nothing is changed */
 $('#bt_tplinkcplDpw').off('click').on('click', function () {

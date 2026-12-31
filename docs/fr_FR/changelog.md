@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-31 — 1.8
+
+- **Taille du widget** : la carte se redispose pour occuper toute la place, du bandeau large à la colonne étroite, et suit l'étirement en direct sur le dashboard et dans un Design.
+- Largeur et hauteur réglables sur la fiche « Maillage CPL », avec un aperçu aux mêmes proportions.
+- Dans un Design, la carte récupère la place du titre quand il est masqué.
+
 ## 2026-12-31 — 1.7.1
 
 - Vérification du DPW : autres moyens de lecture pour les adaptateurs qui refusent le premier (dont les modèles Wi-Fi), et message qui précise la réponse de l'adaptateur.

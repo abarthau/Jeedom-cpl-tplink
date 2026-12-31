@@ -45,7 +45,7 @@ Ce plugin met tout cela dans Jeedom : **une carte du réseau CPL**, l'état de c
 ## Fonctionnalités
 
 - 🗺️ **Carte du réseau** : chaque liaison avec son débit **dans chaque sens**, en couleur selon la qualité
-- 📌 **Widget de la carte** pour le dashboard et la version mobile, en six apparences (clair, foncé, contraste élevé…)
+- 📌 **Widget de la carte** pour le dashboard et la version mobile, étirable à volonté (dashboard ou Design), en six apparences (clair, foncé, contraste élevé…)
 - 🟢 **Présence** de chaque CPL (connecté / hors ligne), utilisable en alerte
 - 📶 **Débits PHY** par liaison et **débit moyen historisé** (graphes Jeedom)
 - 💻 **Appareils connectés** derrière chaque CPL : nom, adresse IP, adresse MAC

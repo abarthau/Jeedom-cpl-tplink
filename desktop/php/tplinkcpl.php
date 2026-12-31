@@ -218,7 +218,7 @@ function tplinkcpl_value($eqLogic, $logicalId) {
               </div>
 
               <div class="alert alert-info tplinkcplMeshOnly" style="display:none;">
-                {{Cet équipement affiche la carte du réseau CPL. Choisissez son objet parent, sauvegardez, puis ouvrez cet objet sur le dashboard. La taille de la carte se règle en mode édition du dashboard.}}
+                {{Cet équipement affiche la carte du réseau CPL. Choisissez son objet parent, sauvegardez, puis ouvrez cet objet sur le dashboard. La carte occupe toute la place du widget : étirez-le en mode édition du dashboard ou d'un Design, ou donnez ses dimensions ci-dessous.}}
               </div>
               <div class="form-group tplinkcplMeshOnly" style="display:none;">
                 <label class="col-sm-4 control-label">{{Apparence}}</label>
@@ -229,6 +229,13 @@ function tplinkcpl_value($eqLogic, $logicalId) {
                     } ?>
                   </select>
                 </div>
+              </div>
+              <div class="form-group tplinkcplMeshOnly" style="display:none;">
+                <label class="col-sm-4 control-label">{{Taille sur le dashboard}}
+                  <sup><i class="fas fa-question-circle tooltips" title="{{Largeur puis hauteur, en pixels. Jeedom les ajuste à la grille du dashboard. Dans un Design, la taille se règle sur le Design lui-même.}}"></i></sup>
+                </label>
+                <div class="col-sm-3"><input type="text" class="eqLogicAttr form-control" data-l1key="display" data-l2key="width" placeholder="{{Largeur}}"></div>
+                <div class="col-sm-3"><input type="text" class="eqLogicAttr form-control" data-l1key="display" data-l2key="height" placeholder="{{Hauteur}}"></div>
               </div>
               <div class="tplinkcplAdapterOnly">
               <legend><i class="fas fa-plug"></i> {{Adaptateur CPL}}</legend>
@@ -313,7 +320,7 @@ function tplinkcpl_value($eqLogic, $logicalId) {
 
             <div class="col-lg-6 tplinkcplMeshOnly" style="display:none;">
               <legend><i class="fas fa-eye"></i> {{Aperçu}}</legend>
-              <div id="div_tplinkcplPreview" style="border-radius:6px;padding:4px;max-width:620px;"></div>
+              <div id="div_tplinkcplPreview" style="border-radius:6px;padding:0 4px;"></div>
             </div>
 
             <div class="col-lg-6 tplinkcplAdapterOnly">

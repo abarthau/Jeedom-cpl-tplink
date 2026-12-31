@@ -884,6 +884,12 @@ class tplinkcpl extends eqLogic {
 
     public function preSave() {
         if ($this->isMesh()) {
+            foreach (array('width' => array(200, 4000), 'height' => array(150, 3000)) as $key => $limits) {
+                $size = intval($this->getDisplay($key));
+                if ($size > 0) { // empty or "auto": left to Jeedom
+                    $this->setDisplay($key, max($limits[0], min($limits[1], $size)) . 'px');
+                }
+            }
             return; // no MAC nor address
         }
         $mac = self::normalizeMac($this->getConfiguration('mac', $this->getLogicalId()));

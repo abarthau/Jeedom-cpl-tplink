@@ -82,7 +82,8 @@ var tplinkcplMap = (function () {
     return { x: cx + dx * s, y: cy + dy * s }
   }
 
-  function layout(nodes, height) {
+  /** fit: use the whole W x height area (widget of any shape) */
+  function layout(nodes, height, fit) {
     var cx = W / 2
     var cy = height / 2
     var n = nodes.length
@@ -92,10 +93,16 @@ var tplinkcplMap = (function () {
       ordered[0].x = cx
       ordered[0].y = cy
     } else if (n === 2) {
-      ordered[0].x = cx - Math.min(220, W / 2 - BOX_W / 2 - 10); ordered[0].y = cy
-      ordered[1].x = cx + Math.min(220, W / 2 - BOX_W / 2 - 10); ordered[1].y = cy
+      var dx = Math.min(fit ? W * 0.32 : 220, W / 2 - BOX_W / 2 - 10)
+      var dy = 0
+      if (fit && W < height) { // taller than wide: one above the other
+        dx = 0
+        dy = height / 2 - BOX_H / 2 - 20
+      }
+      ordered[0].x = cx - dx; ordered[0].y = cy - dy
+      ordered[1].x = cx + dx; ordered[1].y = cy + dy
     } else {
-      var rx = Math.min(330, W / 2 - BOX_W / 2 - 10)
+      var rx = Math.min(fit ? Infinity : 330, W / 2 - BOX_W / 2 - 10)
       var ry = height / 2 - BOX_H / 2 - 20
       ordered.forEach(function (node, i) {
         var angle = -Math.PI / 2 + i * 2 * Math.PI / n
@@ -107,7 +114,7 @@ var tplinkcplMap = (function () {
   }
 
   /** stale: one end is offline, the rate is what the other adapter still reports */
-  function drawArrow(svg, a, b, rate, offset, nameA, nameB, stale) {
+  function arrow(a, b, rate, offset, stale) {
     var ux = b.x - a.x
     var uy = b.y - a.y
     var len = Math.sqrt(ux * ux + uy * uy) || 1
@@ -116,26 +123,27 @@ var tplinkcplMap = (function () {
     var py = ux / len * offset
     var start = boxExit(a.x + px, a.y + py, b.x + px, b.y + py)
     var end = boxExit(b.x + px, b.y + py, a.x + px, a.y + py)
-    var color = stale ? colors.off : rateColor(rate)
-    var width = rate === null || stale ? 2 : Math.max(2, Math.min(7, rate / 120))
-    var markerId = 'tplinkcplArrow' + color.replace('#', '')
-    var g = el('g', { class: 'tplinkcplLink' }, svg)
-    el('title', {}, g).textContent = nameA + ' → ' + nameB + ' : ' + (rate === null ? '?' : rate + ' Mb/s (PHY)') +
-      (stale ? ' — un des deux adaptateurs ne répond pas : valeur signalée par l\'autre, peut-être ancienne' : '')
-    var attrs = {
-      x1: start.x, y1: start.y, x2: end.x, y2: end.y,
-      stroke: color, 'stroke-width': width, 'stroke-linecap': 'round', 'marker-end': 'url(#' + markerId + ')'
+    return {
+      start: start, end: end, nx: px / offset, ny: py / offset, rate: rate, stale: stale,
+      color: stale ? colors.off : rateColor(rate), text: rate === null ? '?' : rate + ' Mb/s',
+      title: a.name + ' → ' + b.name + ' : ' + (rate === null ? '?' : rate + ' Mb/s (PHY)') +
+        (stale ? ' — un des deux adaptateurs ne répond pas : valeur signalée par l\'autre, peut-être ancienne' : '')
     }
-    if (stale) {
+  }
+
+  function drawArrow(svg, l) {
+    var width = l.rate === null || l.stale ? 2 : Math.max(2, Math.min(7, l.rate / 120))
+    var g = el('g', { class: 'tplinkcplLink' }, svg)
+    el('title', {}, g).textContent = l.title
+    var attrs = {
+      x1: l.start.x, y1: l.start.y, x2: l.end.x, y2: l.end.y,
+      stroke: l.color, 'stroke-width': width, 'stroke-linecap': 'round', 'marker-end': 'url(#tplinkcplArrow' + l.color.replace('#', '') + ')'
+    }
+    if (l.stale) {
       attrs['stroke-dasharray'] = '5 5'
       attrs.opacity = 0.7
     }
     el('line', attrs, g)
-    // the label is placed later, once every line and box is known (see placeLabels)
-    return {
-      start: start, end: end, nx: px / offset, ny: py / offset, color: color,
-      text: rate === null ? '?' : rate + ' Mb/s', title: g.firstChild.textContent
-    }
   }
 
   function overlaps(r, list) {
@@ -147,9 +155,11 @@ var tplinkcplMap = (function () {
   }
 
   /** Greedy placement: each rate slides along its own arrow (starting near the sender)
-   *  and away from it until it touches neither an adapter nor an already placed rate. */
-  function placeLabels(svg, labels, boxes, mask) {
+   *  and away from it until it touches neither an adapter nor an already placed rate.
+   *  Sets l.box, returns the number of rates that found no free spot. */
+  function placeLabels(labels, boxes, height) {
     var placed = []
+    var crowded = 0
     var steps = [0.3, 0.42, 0.2, 0.55, 0.66, 0.12, 0.75]
     labels.forEach(function (l) {
       var w = l.text.length * 7.3 + 8
@@ -162,24 +172,84 @@ var tplinkcplMap = (function () {
           var cx = l.start.x + (l.end.x - l.start.x) * t + l.nx * (half + 3 + e)
           var cy = l.start.y + (l.end.y - l.start.y) * t + l.ny * (half + 3 + e)
           var r = { x: cx - w / 2, y: cy - h / 2, w: w, h: h }
-          if (!overlaps(r, boxes) && !overlaps(r, placed)) {
+          if (r.x >= 0 && r.y >= 0 && r.x + w <= W && r.y + h <= height && !overlaps(r, boxes) && !overlaps(r, placed)) {
             best = r
             break
           }
         }
       }
       if (!best) { // crowded map: keep the default spot
+        crowded++
         var cx0 = l.start.x + (l.end.x - l.start.x) * 0.3 + l.nx * (half + 3)
         var cy0 = l.start.y + (l.end.y - l.start.y) * 0.3 + l.ny * (half + 3)
         best = { x: cx0 - w / 2, y: cy0 - h / 2, w: w, h: h }
       }
       placed.push(best)
-      var g = el('g', { class: 'tplinkcplRate' }, svg)
-      el('title', {}, g).textContent = l.title
-      // hole in the lines under the text: readable on any background
-      el('rect', { x: best.x, y: best.y, width: best.w, height: best.h, rx: 4, fill: '#000' }, mask)
-      text(g, best.x + best.w / 2, best.y + 13, l.text, { fill: l.color, 'font-size': 12.5, 'font-weight': 'bold' })
+      l.box = best
     })
+    return crowded
+  }
+
+  function drawLabel(svg, l, mask) {
+    var g = el('g', { class: 'tplinkcplRate' }, svg)
+    el('title', {}, g).textContent = l.title
+    // hole in the lines under the text: readable on any background
+    el('rect', { x: l.box.x, y: l.box.y, width: l.box.w, height: l.box.h, rx: 4, fill: '#000' }, mask)
+    text(g, l.box.x + l.box.w / 2, l.box.y + 13, l.text, { fill: l.color, 'font-size': 12.5, 'font-weight': 'bold' })
+  }
+
+  /** Places everything in a W x height area: {nodes, arrows, boxes, crowded} */
+  function plan(nodes, links, height, fit) {
+    var placed = layout(nodes, height, fit)
+    var byMac = {}
+    placed.forEach(function (n) { byMac[n.mac] = n })
+    var rates = directionalRates(links)
+    // one pair of arrows per pair of adapters that know each other
+    var done = {}
+    var arrows = []
+    Object.keys(rates).forEach(function (key) {
+      var macs = key.split('>')
+      var a = byMac[macs[0]]
+      var b = byMac[macs[1]]
+      var pair = [macs[0], macs[1]].sort().join('|')
+      if (!a || !b || done[pair]) return
+      done[pair] = true
+      var baKey = macs[1] + '>' + macs[0]
+      var stale = !a.online || !b.online
+      arrows.push(arrow(a, b, rates[key], 7, stale))
+      arrows.push(arrow(b, a, baKey in rates ? rates[baKey] : null, 7, stale))
+    })
+    var boxes = placed.map(function (n) {
+      return { x: n.x - BOX_W / 2 - 4, y: n.y - BOX_H / 2 - 4, w: BOX_W + 8, h: BOX_H + 8 }
+    })
+    return { nodes: placed, arrows: arrows, boxes: boxes, crowded: placeLabels(arrows, boxes, height) }
+  }
+
+  /** Adapters far enough from each other to show their arrows, and inside the area */
+  function hasRoom(nodes, height) {
+    return nodes.every(function (a, i) {
+      if (a.x < BOX_W / 2 || a.x > W - BOX_W / 2 || a.y < BOX_H / 2 || a.y > height - BOX_H / 2) return false
+      return nodes.slice(i + 1).every(function (b) {
+        return Math.abs(a.x - b.x) >= BOX_W + 60 || Math.abs(a.y - b.y) >= BOX_H + 34
+      })
+    })
+  }
+
+  /** Drawing size for a widget of cw x ch pixels: the largest text whose map still fits.
+   *  Sets W, returns the height. */
+  function fitTo(cw, ch, nodes, links) {
+    var best = null
+    var scale
+    for (scale = 1.3; scale > 0.3; scale *= 0.95) {
+      W = cw / scale
+      var p = plan(nodes, links, ch / scale, true)
+      if (!hasRoom(p.nodes, ch / scale)) continue
+      var score = scale / (1 + 0.15 * p.crowded)
+      if (!best || score > best.score) best = { score: score, scale: scale }
+    }
+    scale = best ? best.scale : 0.3
+    W = cw / scale
+    return ch / scale
   }
 
   /** options: emptyText, onClick(node), skin, compact (dashboard widget: fills the container) */
@@ -201,7 +271,14 @@ var tplinkcplMap = (function () {
       container.appendChild(empty)
       return
     }
+    var links = topology.links || []
     var height = nodes.length <= 2 ? 220 : Math.max(380, 140 + nodes.length * 45)
+    var cw = container.clientWidth - 8 // side padding of the widget
+    var ch = container.clientHeight
+    var fit = !!options.compact && !!container.style.height && cw > 60 && ch > 60
+    if (fit) height = fitTo(cw, ch, nodes, links)
+    var map = plan(nodes, links, height, fit)
+    var placed = map.nodes
     var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + height, width: '100%', class: 'tplinkcplMap' }, container)
     if (container.style.height) svg.setAttribute('height', '100%') // fixed size (dashboard): fit in it
     else svg.style.maxHeight = (height + 40) + 'px'
@@ -215,32 +292,14 @@ var tplinkcplMap = (function () {
       el('path', { d: 'M 0 0 L 10 5 L 0 10 z', fill: color }, m)
     })
 
-    var placed = layout(nodes, height)
-    var byMac = {}
-    placed.forEach(function (n) { byMac[n.mac] = n })
-    var rates = directionalRates(topology.links || [])
-
-    // links: one pair of arrows per pair of adapters that know each other
     var maskId = 'tplinkcplMask' + (++maskCount)
     var mask = el('mask', { id: maskId, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: W, height: height }, defs)
     el('rect', { x: 0, y: 0, width: W, height: height, fill: '#fff' }, mask)
-    var lines = el('g', { mask: 'url(#' + maskId + ')' }, svg)
-    var done = {}
-    var labels = []
-    Object.keys(rates).forEach(function (key) {
-      var macs = key.split('>')
-      var a = byMac[macs[0]]
-      var b = byMac[macs[1]]
-      var pair = [macs[0], macs[1]].sort().join('|')
-      if (!a || !b || done[pair]) return
-      done[pair] = true
-      var ab = key in rates ? rates[key] : null
-      var baKey = macs[1] + '>' + macs[0]
-      var ba = baKey in rates ? rates[baKey] : null
-      var stale = !a.online || !b.online
-      labels.push(drawArrow(lines, a, b, ab, 7, a.name, b.name, stale))
-      labels.push(drawArrow(lines, b, a, ba, 7, b.name, a.name, stale))
+    placed.forEach(function (n) { // lines pass behind the adapters
+      el('rect', { x: n.x - BOX_W / 2, y: n.y - BOX_H / 2, width: BOX_W, height: BOX_H, rx: 10, fill: '#000' }, mask)
     })
+    var lines = el('g', { mask: 'url(#' + maskId + ')' }, svg)
+    map.arrows.forEach(function (l) { drawArrow(lines, l) })
 
     // adapters
     placed.forEach(function (n) {
@@ -280,24 +339,44 @@ var tplinkcplMap = (function () {
       el('title', {}, g).textContent = tip
     })
 
-    // rates last, on top of everything, avoiding the adapters and each other
-    var boxes = placed.map(function (n) {
-      return { x: n.x - BOX_W / 2 - 4, y: n.y - BOX_H / 2 - 4, w: BOX_W + 8, h: BOX_H + 8 }
-    })
-    placeLabels(svg, labels, boxes, mask)
+    // rates last, on top of everything
+    map.arrows.forEach(function (l) { drawLabel(svg, l, mask) })
+  }
+
+  /** Everything but the title bar, which a Design can hide */
+  function fillWidget(container) {
+    var body = container.parentNode
+    var title = body.parentNode.querySelector('.widget-name')
+    if (body.style.height) body.style.height = 'calc(100% - ' + ((title ? title.offsetHeight : 0) + 6) + 'px)'
   }
 
   /** Dashboard widget: the topology comes base64-encoded with the widget HTML (see core/template) */
   function renderWidget(container, timeNode, clickable) {
     var topology = JSON.parse(window.atob(container.getAttribute('data-topology')))
-    render(container, topology, {
+    fillWidget(container)
+    draw()
+    // the widget can be resized (dashboard edit mode, Design), or be hidden when first drawn
+    if (window.ResizeObserver) {
+      var size = container.clientWidth + 'x' + container.clientHeight
+      var observer = new ResizeObserver(function () {
+        if (!document.body.contains(container)) return observer.disconnect()
+        fillWidget(container)
+        var now = container.clientWidth + 'x' + container.clientHeight
+        if (now === size) return
+        size = now
+        draw()
+      })
+      observer.observe(container)
+    }
+
+    function draw() { render(container, topology, {
       compact: true,
       skin: container.getAttribute('data-skin'),
       emptyText: '{{Aucun scan pour le moment}}',
       onClick: !clickable ? null : function (node) {
         window.location.href = 'index.php?v=d&m=tplinkcpl&p=tplinkcpl&id=' + node.id
       }
-    })
+    }) }
     if (topology.time) {
       var date = new Date(topology.time * 1000)
       var today = date.toDateString() === new Date().toDateString()
